@@ -1,7 +1,8 @@
 /**
  * 高知市査察事務処理マニュアルの様式をExcelシートとして出力する。
  *
- *   様式第4号 査察結果通知書 … 常に出力(指導事項が無い場合は不備事項なしの文面)
+ *   様式第4号   査察結果通知書 … 判定「否」がある場合
+ *   様式第4号の2 査察結果通知書 … 判定「否」が無い場合(不備事項なしの文面)
  *   様式第5号 指導事項       … 判定「否」がある場合のみ
  *   様式第7号 改善計画・結果報告書 … 判定「否」がある場合のみ(関係者が記入する欄は空欄)
  *
@@ -142,7 +143,8 @@ function personLine(p: PersonInfo | undefined): string {
 }
 
 // ---------------------------------------------------------------------------
-// 様式第4号 査察結果通知書
+// 様式第4号・第4号の2 査察結果通知書
+// 指導事項がある場合は様式第4号、無い場合は様式第4号の2(本文以外は同じ)
 // ---------------------------------------------------------------------------
 
 export function addNoticeSheet(wb: ExcelJS.Workbook, c: InspectionCase, hasFindings: boolean) {
@@ -156,7 +158,7 @@ export function addNoticeSheet(wb: ExcelJS.Workbook, c: InspectionCase, hasFindi
   const station = stationOf(department) || '○○消防署';
   const date = toWareki(c.inspectionDate);
 
-  put(ws, 1, 1, 1, 3, '様式第4号');
+  put(ws, 1, 1, 1, 3, hasFindings ? '様式第4号' : '様式第4号の2');
   // 発送番号と日付は同じ文字数にして、左右の端をそろえる
   put(ws, 2, 7, 2, 10, NUMBER_LINE, { align: 'right' });
   put(ws, 3, 7, 3, 10, DATE_LINE, { align: 'right' });
@@ -187,7 +189,7 @@ export function addNoticeSheet(wb: ExcelJS.Workbook, c: InspectionCase, hasFindi
   const body = hasFindings
     ? `　上記対象物は${date}消防法第４条により立入検査を実施したところ、別紙のとおり火災予防上の不備事項があるので、是正するよう指導します。\n` +
       `　なお、この指導事項については通知書受領後20日以内に別添の改善計画・結果報告書に改善内容を記入し、${station}に提出してください。`
-    : `　上記対象物は${date}消防法第４条により立入検査を実施したところ、火災予防上の不備事項は認められませんでした。`;
+    : `　上記対象物は${date}消防法第４条により立入検査を実施したところ，特に火災予防上の不備事項がなかったので通知します。`;
   put(ws, 18, 1, 18, 10, body, { valign: 'top', border: true, indent: 1 });
   height(ws, 18, Math.max(5, linesOf(body, 9.5) + 1));
 

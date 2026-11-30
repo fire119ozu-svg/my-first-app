@@ -4,7 +4,7 @@
  * 棟が複数ある場合は、棟ごとに見出しを付けて続けて出力する(番号は通し番号)。
  *
  * シート構成:
- *   0. 査察結果通知書(様式第4号)・指導事項(様式第5号)・改善計画・結果報告書(様式第7号)
+ *   0. 査察結果通知書(様式第4号、指導事項が無い場合は第4号の2)・指導事項(様式第5号)・改善計画・結果報告書(様式第7号)
  *      … 指導事項(判定「否」)が無い場合は通知書のみ
  *   1. チェックリスト … 案件情報・判定集計・全項目の判定/記録/メモ・備考
  *   2. 指摘事項       … 判定「否」の項目のみ(指導・通知書作成用)
@@ -749,7 +749,7 @@ export function buildWorkbook(ExcelJSLib: typeof ExcelJS, c: InspectionCase, opt
     multi: c.buildings.length > 1,
     photos: new Map((opts.photos ?? []).map((p) => [p.id, p])),
   };
-  // 査察結果通知書(様式第4号)を先頭に。指導事項がある場合は指導事項(様式第5号)・改善計画(様式第7号)も
+  // 査察結果通知書(様式第4号/第4号の2)を先頭に。指導事項がある場合は指導事項(様式第5号)・改善計画(様式第7号)も
   const findings = collectFindings(c);
   addNoticeSheet(wb, c, findings.length > 0);
   if (findings.length > 0) {

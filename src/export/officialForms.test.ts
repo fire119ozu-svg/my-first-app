@@ -45,7 +45,10 @@ describe('official forms', () => {
     expect(names).not.toContain('指導事項');
     expect(names).not.toContain('改善計画・結果報告書');
     const all = texts(wb.getWorksheet('査察結果通知書')!).join('|');
-    expect(all).toContain('令和8年11月27日消防法第４条により立入検査を実施したところ、火災予防上の不備事項は認められませんでした。');
+    expect(all).toContain('令和8年11月27日消防法第４条により立入検査を実施したところ，特に火災予防上の不備事項がなかったので通知します。');
+    // 指導事項が無い場合は様式第4号の2
+    expect(texts(wb.getWorksheet('査察結果通知書')!)).toContain('様式第4号の2');
+    expect(texts(wb.getWorksheet('査察結果通知書')!)).not.toContain('様式第4号');
     expect(all).not.toContain('別紙');
   });
 
@@ -54,6 +57,7 @@ describe('official forms', () => {
     const t = texts((await load(c)).getWorksheet('査察結果通知書')!);
     const all = t.join('|');
     expect(t).toContain('様式第4号');
+    expect(t).not.toContain('様式第4号の2');
     // 発送番号と日付は同じ文字数(右寄せで左右の端がそろう)
     const no = t.find((x) => x.startsWith('防第'))!;
     const date = t.find((x) => x.startsWith('令和') && x.endsWith('日') && x.length < 15)!;
