@@ -10,7 +10,7 @@
  */
 import type ExcelJS from 'exceljs';
 import { getChecklistItem } from '../data/checklistItems';
-import { INSTRUCTIONS } from '../data/instructions';
+import { instructionFor } from '../data/instructions';
 import { buildingName, checklistOf, entryKey, formatInspector } from '../logic/inspectionCase';
 import type { BuildingInfo, ChecklistItem, InspectionCase, PersonInfo } from '../types/inspection';
 import { estimateLines } from './format';
@@ -267,7 +267,7 @@ export function addGuidanceSheet(wb: ExcelJS.Workbook, c: InspectionCase, findin
       blank();
     }
     line(`${toZenkaku(f.no)}　${f.item.title}について(${formatCitation(f.item.legalBasis)})`, 0);
-    line(INSTRUCTIONS[f.item.id] ?? '', 2);
+    line(instructionFor(f.item.id, f.building), 2);
     if (f.memo) line(`(${f.memo})`, 1);
     blank();
   }

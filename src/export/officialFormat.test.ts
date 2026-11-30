@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHECKLIST_ITEMS } from '../data/checklistItems';
-import { INSTRUCTIONS } from '../data/instructions';
+import { INSTRUCTIONS, instructionFor } from '../data/instructions';
+import { EQUIPMENT_OPTIONS } from '../data/labels';
+import { makeBuilding } from '../test/fixtures';
 import { formatCitation, stationOf, toOfficialDigits, toWareki } from './officialFormat';
 
 describe('official form formatting', () => {
@@ -27,7 +29,14 @@ describe('official form formatting', () => {
   });
 
   it('has a standard instruction for every checklist item', () => {
-    for (const item of CHECKLIST_ITEMS) expect(INSTRUCTIONS[item.id], item.id).toMatch(/こと。|でない。$/);
+    // 状況で文を選ぶ項目は、どちらの場合も文になっていること
+    const cases = [
+      makeBuilding({ usage: '15', installedEquipment: [] }),
+      makeBuilding({ usage: '3ロ', installedEquipment: EQUIPMENT_OPTIONS.map((o) => o.value) }),
+    ];
+    for (const item of CHECKLIST_ITEMS) {
+      for (const b of cases) expect(instructionFor(item.id, b), item.id).toMatch(/こと。$/);
+    }
     expect(Object.keys(INSTRUCTIONS).sort()).toEqual(CHECKLIST_ITEMS.map((i) => i.id).sort());
   });
 
@@ -39,5 +48,16 @@ describe('official form formatting', () => {
     expect(toOfficialDigits('第１２３係')).toBe('第123係');
     expect(toOfficialDigits('1,000㎡・1.5m・延べ5000㎡')).toBe('1,000㎡・1.5m・延べ5000㎡');
     expect(toOfficialDigits('数字なし')).toBe('数字なし');
+  });
+
+  it('指導文は例文集のとおり、設置済みかどうか・特定防火対象物かどうかで使い分ける', () => {
+    const none = makeBuilding({ usage: '15', installedEquipment: [] });
+    const installed = makeBuilding({ usage: '15', installedEquipment: ['extinguisher', 'autoFireAlarm'] });
+    expect(instructionFor('EQ-001', none)).toBe('建物火災に適応する消火器具を消防法令に定める技術上の基準により設置すること。');
+    expect(instructionFor('EQ-001', installed)).toBe('消火器は、消防法令に定める技術上の基準に適合するよう改修整備すること。');
+    expect(instructionFor('EQ-004', installed)).toBe('自動火災報知設備は、消防法令に定める技術上の基準に適合するよう改修整備すること。');
+    expect(instructionFor('NT-005', makeBuilding({ usage: '3ロ' }))).toContain('１年に１回所轄の消防署長に報告すること。');
+    expect(instructionFor('NT-005', none)).toContain('３年に１回所轄の消防署長に報告すること。');
+    expect(instructionFor('XX-999', none)).toBe('');
   });
 });

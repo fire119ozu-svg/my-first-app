@@ -98,7 +98,7 @@ describe('official forms', () => {
     expect(g).toContain('棟　：　本館');
     expect(g).toContain('棟　：　倉庫棟');
     expect(g).toContain('１　消火器について(法第17条、令第10条、規則第６条から第９条)');
-    expect(g).toContain('　　消火器具を消防法令に定める技術上の基準により設置し、維持すること。');
+    expect(g).toContain('　　建物火災に適応する消火器具を消防法令に定める技術上の基準により設置すること。');
     expect(g).toContain('　(屋上:ボイラー設備)');
     expect(g).toContain('２　防炎物品の使用について(法第８条の３、令第４条の３)');
     expect(g).toContain('３　消火器について(法第17条、令第10条、規則第６条から第９条)');
