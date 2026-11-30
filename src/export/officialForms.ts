@@ -155,13 +155,16 @@ function personLine(p: PersonInfo | undefined): string {
 /** 決裁欄の項目(左から) */
 export const APPROVAL_ROLES = ['係', '主任', '係長', '統括', '副所長', '署長'];
 
-/** 決裁欄:1行目に項目名、2行目に押印欄。用紙の中央(3〜8列目) */
-function addApprovalBox(ws: Worksheet) {
+/** 決裁欄:row 行目に項目名、次の行に押印欄、その次の行は余白。用紙の中央(3〜8列目) */
+function addApprovalBox(ws: Worksheet, row: number) {
   APPROVAL_ROLES.forEach((role, i) => {
     const col = 3 + i;
-    put(ws, 1, col, 1, col, role, { align: 'center', border: true, size: 9 });
-    put(ws, 2, col, 2, col, '', { border: true });
+    put(ws, row, col, row, col, role, { align: 'center', border: true, size: 9 });
+    put(ws, row + 1, col, row + 1, col, '', { border: true });
   });
+  ws.getRow(row).height = 16;
+  ws.getRow(row + 1).height = 46; // 押印できる高さ
+  ws.getRow(row + 2).height = 6;
 }
 
 // ---------------------------------------------------------------------------
@@ -178,13 +181,10 @@ export function addNoticeSheet(
   const ws = wb.addWorksheet(approval ? '査察結果通知書(決裁用)' : '査察結果通知書');
   setup(ws);
   ws.pageSetup.fitToHeight = 1;
-  // 上部の1〜3行目は決裁欄(項目名・押印欄・余白)の場所。交付用も同じ高さを空けて、
-  // 交付用と決裁用で各欄の行番号・位置がそろうようにする(様式番号は1行目の左端)
-  const R = (row: number) => row + 3;
-  ws.getRow(1).height = 16;
-  ws.getRow(2).height = 46; // 押印できる高さ
-  ws.getRow(3).height = 10;
-  if (approval) addApprovalBox(ws);
+  // 決裁用は日付(3行目)の下に決裁欄(項目名・押印欄・余白の3行)を挟み、4行目以降を3行下げる。
+  // 様式番号・発送番号・日付の位置は交付用と同じ。交付用の配置は変えない
+  const R = (row: number) => (approval && row >= 4 ? row + 3 : row);
+  if (approval) addApprovalBox(ws, 4);
   const site = c.site;
   const rep = site.representative;
   const lead = c.inspectors[0];
@@ -192,7 +192,7 @@ export function addNoticeSheet(
   const station = stationOf(department) || '○○消防署';
   const date = toWareki(c.inspectionDate);
 
-  put(ws, 1, 1, 1, 2, hasFindings ? '様式第4号' : '様式第4号の2');
+  put(ws, 1, 1, 1, 3, hasFindings ? '様式第4号' : '様式第4号の2');
   // 発送番号と日付は同じ文字数にして、左右の端をそろえる
   put(ws, R(2), 7, R(2), 10, NUMBER_LINE, { align: 'right' });
   put(ws, R(3), 7, R(3), 10, DATE_LINE, { align: 'right' });
