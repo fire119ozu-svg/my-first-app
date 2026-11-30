@@ -415,7 +415,8 @@ export function addImprovementSheet(wb: ExcelJS.Workbook, c: InspectionCase, fin
     put(ws, r, 2, r + 1, 4, x.title, { valign: 'top', border: true });
     put(ws, r, 5, r + 1, 7, '', { border: true });
     put(ws, r, 8, r, 10, '年　　月　　日', { align: 'right', border: true, indent: 1 });
-    put(ws, r + 1, 8, r + 1, 10, '□ 改修済　□ 改修計画', { align: 'center', border: true });
+    // ＭＳ 明朝では全角の空白だと列幅に収まらず折り返すため、半角の空白で区切り10ptにする
+    put(ws, r + 1, 8, r + 1, 10, '□ 改修済  □ 改修計画', { align: 'center', border: true, size: 10 });
     // 2行で1枠(いま使っている様式の1枠 ≒ 38pt)。指導事項が長い場合は広げる
     const pt = Math.max(19, Math.ceil((linesIn(ws, x.title, 2, 4) * LINE + 4) / 2));
     h(r, pt);
@@ -440,7 +441,8 @@ export function addImprovementSheet(wb: ExcelJS.Workbook, c: InspectionCase, fin
   h(r, 26);
   r++;
   // 担当者氏名には査察員(通知書と同じく検査員の1人目)の階級・氏名を記載する。用紙の右寄り(いま使っている様式の位置)
-  put(ws, r, 7, r, 7, '担当者氏名');
+  // 1列では ＭＳ 明朝で折り返すため、2列に広げて右寄せにする
+  put(ws, r, 5, r, 7, '担当者氏名', { align: 'right', indent: 1 });
   put(ws, r, 8, r, 10, c.inspectors[0] ? formatInspector(c.inspectors[0]).replace(' ', '　') : '', { align: 'center' });
   for (let col = 8; col <= 10; col++) ws.getCell(r, col).border = { bottom: thin };
   h(r, 20);

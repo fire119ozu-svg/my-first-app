@@ -37,6 +37,15 @@ function texts(ws: ExcelJS.Worksheet): string[] {
 }
 
 describe('official forms', () => {
+  it('全シートに表示設定がある(無いと画面の拡大率125%のPCで行の高さが0.8倍に縮む)', async () => {
+    const c = updateEntry(createCase(site, [a], meta), entryKey('a', 'EQ-001'), { result: 'nonCompliant' });
+    const buf = await buildWorkbook(ExcelJS, c).xlsx.writeBuffer();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    expect(wb.worksheets.length).toBeGreaterThan(3);
+    for (const ws of wb.worksheets) expect(ws.views.length, ws.name).toBeGreaterThan(0);
+  });
+
   it('outputs only the notice (no findings wording) when nothing is non-compliant', async () => {
     const c = updateEntry(createCase(site, [a], meta), entryKey('a', 'FM-001'), { result: 'compliant' });
     const wb = await load(c);
@@ -183,11 +192,11 @@ describe('official forms', () => {
     expect(t).toContain('防炎物品の使用について');
     // 担当者氏名は査察員(検査員の1人目)
     let signer = '';
-    ws.eachRow((row) => row.getCell(7).value === '担当者氏名' && (signer = String(row.getCell(8).value)));
+    ws.eachRow((row) => row.getCell(5).value === '担当者氏名' && (signer = String(row.getCell(8).value)));
     expect(signer).toBe('消防司令補　消防太郎');
     // 結合セルは各セルが同じ値を返すため、行単位で数える
     let boxes = 0;
-    ws.eachRow((row) => row.getCell(8).value === '□ 改修済　□ 改修計画' && boxes++);
+    ws.eachRow((row) => row.getCell(8).value === '□ 改修済  □ 改修計画' && boxes++);
     expect(boxes).toBe(7); // 指導事項2件でも最低7枠(いま使っている様式と同じ)
   });
 
@@ -198,7 +207,7 @@ describe('official forms', () => {
     }
     const ws = (await load(c)).getWorksheet('改善計画・結果報告書')!;
     let boxes = 0;
-    ws.eachRow((row) => row.getCell(8).value === '□ 改修済　□ 改修計画' && boxes++);
+    ws.eachRow((row) => row.getCell(8).value === '□ 改修済  □ 改修計画' && boxes++);
     expect(boxes).toBe(8); // 6件+予備2行
   });
 });

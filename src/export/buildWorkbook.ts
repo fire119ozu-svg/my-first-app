@@ -783,5 +783,18 @@ export function buildWorkbook(ExcelJSLib: typeof ExcelJS, c: InspectionCase, opt
   addPerFloorSheet(wb, ctx);
   addPhotoSheet(wb, ctx);
   addBuildingSheet(wb, ctx);
+  addViews(wb);
   return wb;
+}
+
+/**
+ * ブックとシートの表示設定を必ず入れる。
+ * シートの表示設定(sheetViews)が無いと、画面の拡大率が125%のPCの Excel が開いたときに
+ * 行の高さを0.8倍に縮めてしまい、様式が縦に縮んで印刷される(職場のPCで確認:2026年11月30日)
+ */
+function addViews(wb: Workbook) {
+  wb.views = [{ x: 0, y: 0, width: 19824, height: 8676, firstSheet: 0, activeTab: 0, visibility: 'visible' }];
+  for (const ws of wb.worksheets) {
+    if (!ws.views || ws.views.length === 0) ws.views = [{ state: 'normal', zoomScale: 100 }];
+  }
 }
