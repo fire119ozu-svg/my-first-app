@@ -68,11 +68,18 @@ describe('official forms', () => {
       // 決裁欄以外は同じ内容
       const roles = ['係', '主任', '係長', '統括', '副所長', '署長'];
       expect(approval.filter((t) => t && !roles.includes(t))).toEqual(plain.filter(Boolean));
-      // 決裁欄は1行目(5〜10列目)、押印欄は2行目
+      // 決裁欄は1行目の中央(3〜8列目)、押印欄は2行目
       const ws = wb.getWorksheet('査察結果通知書(決裁用)')!;
-      expect(ws.getCell(1, 5).value).toBe('係');
-      expect(ws.getCell(1, 10).value).toBe('署長');
+      const plainWs = wb.getWorksheet('査察結果通知書')!;
+      expect(ws.getCell(1, 3).value).toBe('係');
+      expect(ws.getCell(1, 8).value).toBe('署長');
       expect(ws.getRow(2).height).toBeGreaterThanOrEqual(40);
+      // 交付用と決裁用で各欄の行番号と行の高さが同じ(印刷したときの位置がそろう)
+      for (let r = 1; r <= ws.rowCount; r++) {
+        expect(ws.getRow(r).height, `row ${r}`).toBe(plainWs.getRow(r).height);
+        if (r >= 4) expect(ws.getCell(r, 1).value ?? null, `row ${r}`).toEqual(plainWs.getCell(r, 1).value ?? null);
+      }
+      expect(ws.rowCount).toBe(plainWs.rowCount);
     }
   });
 

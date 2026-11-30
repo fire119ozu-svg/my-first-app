@@ -155,16 +155,13 @@ function personLine(p: PersonInfo | undefined): string {
 /** 決裁欄の項目(左から) */
 export const APPROVAL_ROLES = ['係', '主任', '係長', '統括', '副所長', '署長'];
 
-/** 決裁欄:1行目に項目名、2行目に押印欄(5〜10列目) */
+/** 決裁欄:1行目に項目名、2行目に押印欄。用紙の中央(3〜8列目) */
 function addApprovalBox(ws: Worksheet) {
   APPROVAL_ROLES.forEach((role, i) => {
-    const col = 5 + i;
+    const col = 3 + i;
     put(ws, 1, col, 1, col, role, { align: 'center', border: true, size: 9 });
     put(ws, 2, col, 2, col, '', { border: true });
   });
-  ws.getRow(1).height = 16;
-  ws.getRow(2).height = 46; // 押印できる高さ
-  ws.getRow(3).height = 10;
 }
 
 // ---------------------------------------------------------------------------
@@ -181,9 +178,12 @@ export function addNoticeSheet(
   const ws = wb.addWorksheet(approval ? '査察結果通知書(決裁用)' : '査察結果通知書');
   setup(ws);
   ws.pageSetup.fitToHeight = 1;
-  // 決裁用は上部に決裁欄(2行+余白1行)を設け、2行目以降を3行下げる
-  const off = approval ? 3 : 0;
-  const R = (row: number) => row + off;
+  // 上部の1〜3行目は決裁欄(項目名・押印欄・余白)の場所。交付用も同じ高さを空けて、
+  // 交付用と決裁用で各欄の行番号・位置がそろうようにする(様式番号は1行目の左端)
+  const R = (row: number) => row + 3;
+  ws.getRow(1).height = 16;
+  ws.getRow(2).height = 46; // 押印できる高さ
+  ws.getRow(3).height = 10;
   if (approval) addApprovalBox(ws);
   const site = c.site;
   const rep = site.representative;
@@ -192,7 +192,7 @@ export function addNoticeSheet(
   const station = stationOf(department) || '○○消防署';
   const date = toWareki(c.inspectionDate);
 
-  put(ws, 1, 1, 1, 3, hasFindings ? '様式第4号' : '様式第4号の2');
+  put(ws, 1, 1, 1, 2, hasFindings ? '様式第4号' : '様式第4号の2');
   // 発送番号と日付は同じ文字数にして、左右の端をそろえる
   put(ws, R(2), 7, R(2), 10, NUMBER_LINE, { align: 'right' });
   put(ws, R(3), 7, R(3), 10, DATE_LINE, { align: 'right' });
