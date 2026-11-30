@@ -68,17 +68,22 @@ describe('official forms', () => {
       // 決裁欄以外は同じ内容
       const roles = ['係', '主任', '係長', '統括', '副所長', '署長'];
       expect(approval.filter((t) => t && !roles.includes(t))).toEqual(plain.filter(Boolean));
-      // 決裁欄は様式番号のすぐ下・日付の左(2行目の1〜6列目)、押印欄は3〜4行目
+      // 決裁欄は様式番号のすぐ下・日付の左(2行目の2〜7列目)、押印欄は3〜4行目
       const ws = wb.getWorksheet('査察結果通知書(決裁用)')!;
       const plainWs = wb.getWorksheet('査察結果通知書')!;
-      expect(ws.getCell(2, 1).value).toBe('係');
-      expect(ws.getCell(2, 6).value).toBe('署長');
-      expect(ws.getCell(4, 1).isMerged).toBe(true);
+      expect(ws.getCell(2, 2).value).toBe('係');
+      expect(ws.getCell(2, 7).value).toBe('署長');
+      expect(ws.getCell(4, 2).isMerged).toBe(true);
+      // 押印欄は約1.5cm(日付の行+4行目)、その下に宛名までの余白(5行目)
+      const stamp = (ws.getRow(3).height ?? 18) + (ws.getRow(4).height ?? 18);
+      expect(stamp).toBeGreaterThanOrEqual(36);
+      expect(stamp).toBeLessThanOrEqual(46);
+      expect(ws.getRow(5).height).toBeGreaterThan(0);
       // 交付用と行の高さ・各欄の位置がすべて同じ(宛名以下も下がらない)
       expect(ws.rowCount).toBe(plainWs.rowCount);
       for (let r = 1; r <= plainWs.rowCount; r++) {
         expect(ws.getRow(r).height, `row ${r}`).toBe(plainWs.getRow(r).height);
-        for (let col = 7; col <= 10; col++) expect(ws.getCell(r, col).value, `${r},${col}`).toEqual(plainWs.getCell(r, col).value);
+        for (let col = 8; col <= 10; col++) expect(ws.getCell(r, col).value, `${r},${col}`).toEqual(plainWs.getCell(r, col).value);
         if (r >= 5) expect(ws.getCell(r, 1).value, `row ${r}`).toEqual(plainWs.getCell(r, 1).value);
       }
     }

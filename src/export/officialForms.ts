@@ -156,17 +156,19 @@ function personLine(p: PersonInfo | undefined): string {
 export const APPROVAL_ROLES = ['係', '主任', '係長', '統括', '副所長', '署長'];
 
 /**
- * 決裁欄:様式番号のすぐ下、発送番号・日付の左(1〜6列目)。
- * 2行目に項目名、3〜4行目(日付の行と、日付と名宛人の間の余白)を押印欄にする。
- * 行を追加しないので、交付用と各欄の位置は同じ
+ * 決裁欄:様式番号のすぐ下、発送番号・日付の左(2〜7列目)。
+ * 2行目に項目名、3〜4行目(日付の行と、その下の STAMP_TAIL ぶん)を押印欄にする。
  */
 function addApprovalBox(ws: Worksheet) {
   APPROVAL_ROLES.forEach((role, i) => {
-    const col = 1 + i;
+    const col = 2 + i;
     put(ws, 2, col, 2, col, role, { align: 'center', border: true, size: 9 });
     put(ws, 3, col, 4, col, '', { border: true });
   });
 }
+
+/** 押印欄のうち日付の行より下の高さ(pt)。押印欄全体は日付の行と合わせて約1.5cm */
+const STAMP_TAIL = 24;
 
 // ---------------------------------------------------------------------------
 // 様式第4号・第4号の2 査察結果通知書
@@ -182,8 +184,11 @@ export function addNoticeSheet(
   const ws = wb.addWorksheet(approval ? '査察結果通知書(決裁用)' : '査察結果通知書');
   setup(ws);
   ws.pageSetup.fitToHeight = 1;
-  // 交付用と決裁用は同じ行構成(決裁用は空いている場所に決裁欄を置くだけ)
-  const R = (row: number) => row;
+  // 交付用と決裁用は同じ行構成(決裁用は空いている場所に決裁欄を置くだけ)。
+  // 日付と名宛人の間の余白は4行目(押印欄の下端まで)と5行目(残り)に分け、合計の高さは
+  // 1行だったときと同じにする(余白の配分後に分ける)ため、5行目以降を1行下げる
+  const R = (row: number) => (row >= 5 ? row + 1 : row);
+  ws.getRow(5).height = 0; // 余白の配分は4行目にまとめて行い、後で5行目へ分ける
   if (approval) addApprovalBox(ws);
   const site = c.site;
   const rep = site.representative;
@@ -194,8 +199,9 @@ export function addNoticeSheet(
 
   put(ws, 1, 1, 1, 3, hasFindings ? '様式第4号' : '様式第4号の2');
   // 発送番号と日付は同じ文字数にして、左右の端をそろえる
-  put(ws, R(2), 7, R(2), 10, NUMBER_LINE, { align: 'right' });
-  put(ws, R(3), 7, R(3), 10, DATE_LINE, { align: 'right' });
+  // 右寄せなので8〜10列目に置いても位置は同じ(7列目は決裁用の決裁欄に使う)
+  put(ws, R(2), 8, R(2), 10, NUMBER_LINE, { align: 'right' });
+  put(ws, R(3), 8, R(3), 10, DATE_LINE, { align: 'right' });
 
   // 名宛人(関係者)
   put(ws, R(5), 1, R(5), 6, site.address);
@@ -260,6 +266,12 @@ export function addNoticeSheet(
     [R(23), 1],
     [R(24), 1],
   ]);
+
+  // 日付と名宛人の間の余白(配分後の高さ)を、押印欄の下端までと残りに分ける
+  const gap = ws.getRow(4).height ?? LINE + 2;
+  const tail = Math.min(STAMP_TAIL, gap - 1);
+  ws.getRow(4).height = tail;
+  ws.getRow(5).height = gap - tail;
 }
 
 // ---------------------------------------------------------------------------
