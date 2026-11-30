@@ -216,11 +216,11 @@ export function addNoticeSheet(
   put(ws, 9, 1, 9, 6, rep?.org ?? '');
   put(ws, 10, 1, 10, 6, `${[rep?.title ?? '', rep?.name ?? ''].filter(Boolean).join('　')}　　様`);
 
-  // 発信者(査察員:主担当者又は階級上位者の1名=検査員の1人目)。用紙の中央より右(見出しは6列目、値は7列目から)
-  put(ws, 12, 6, 12, 6, '所　属');
-  put(ws, 12, 7, 12, 10, department);
-  put(ws, 13, 6, 13, 6, '査察員');
-  put(ws, 13, 7, 13, 10, lead ? formatInspector(lead).replace(' ', '　') : '');
+  // 発信者(査察員:主担当者又は階級上位者の1名=検査員の1人目)。
+  // 見出しの頭を標題「査察結果通知書」の「通」の位置にそろえる(6列目の頭から全角2字ぶん右。利用者の指示)
+  const indentToTsu = '　　';
+  put(ws, 12, 6, 12, 10, `${indentToTsu}所　属　${department}`);
+  put(ws, 13, 6, 13, 10, `${indentToTsu}査察員　${lead ? formatInspector(lead).replace(' ', '　') : ''}`);
 
   put(ws, 15, 1, 15, 10, '査　察　結　果　通　知　書', { align: 'center', bold: true, size: 11 });
 
@@ -255,7 +255,7 @@ export function addNoticeSheet(
   const heights: [row: number, pt: number][] = [
     [1, 16], // 決裁欄の項目名
     [2, STAMP_HEIGHT], // 押印欄
-    [3, 4],
+    [3, 18], // 決裁欄と様式番号の間(1行空ける)
     [4, 14], // 様式番号
     [5, 16], // 発送番号
     [6, 16], // 日付

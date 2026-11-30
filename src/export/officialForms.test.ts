@@ -119,8 +119,8 @@ describe('official forms', () => {
     expect(t).toContain('高知市〇〇町１番１号');
     expect(t).toContain('〇〇株式会社');
     expect(t).toContain('代表取締役　高知太郎　　様');
-    expect(t).toContain('高知市中央消防署特別消防第１係');
-    expect(t).toContain('消防司令補　消防太郎'); // 1人目の検査員のみ
+    expect(t).toContain('　　所　属　高知市中央消防署特別消防第１係');
+    expect(t).toContain('　　査察員　消防司令補　消防太郎'); // 1人目の検査員のみ。見出しは標題の「通」にそろえる
     expect(all).not.toContain('山田');
     // 所在地・名称・立会者は見出しの右に1字あけて続ける
     expect(t).toContain('所在地　高知市〇〇町１番１号');
