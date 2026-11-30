@@ -10,8 +10,7 @@ import {
   toBuildingForm,
   validateBuildingForm,
   validateSiteForm,
-  type TenantForm,
-} from './buildingForm';
+  type TenantForm, summarizeFloorArea } from './buildingForm';
 
 describe('parseNumber', () => {
   it('accepts full-width digits and commas', () => {
@@ -217,6 +216,32 @@ describe('validateBuildingForm', () => {
       const rec = { ...emptyOpeningRecord('B1'), memo: 'x' };
       expect(validateBuildingForm({ ...valid, openingRecords: [rec] }).errors).toEqual({
         [`openingRecord:${rec.id}:floor`]: '階を選び直してください',
+      });
+    });
+  });
+
+  describe('各階の床面積', () => {
+    it('入力すると延べ面積は各階の合計(地階を含む。範囲外の階は除く)', () => {
+      const { building, errors } = validateBuildingForm({
+        ...valid,
+        totalFloorArea: '',
+        floorAreas: { B1: '200.5', '1': '３００', '2': '250', '3': '', '4': '999' },
+      });
+      expect(errors).toEqual({});
+      expect(building?.totalFloorArea).toBe(750.5);
+      expect(building?.floorAreas).toEqual({ B1: 200.5, '1': 300, '2': 250 });
+      expect(toBuildingForm(building!).floorAreas).toEqual({ B1: '200.5', '1': '300', '2': '250' });
+    });
+
+    it('未入力なら延べ面積を直接入力する', () => {
+      const { building } = validateBuildingForm({ ...valid, totalFloorArea: '800', floorAreas: {} });
+      expect(building).toMatchObject({ totalFloorArea: 800, floorAreas: {} });
+      expect(summarizeFloorArea({ ...valid, floorAreas: {} }).total).toBeNull();
+    });
+
+    it('数値として読めない床面積はエラー', () => {
+      expect(validateBuildingForm({ ...valid, floorAreas: { '2': 'abc' } }).errors).toEqual({
+        'floorArea:2': '2階の床面積を数値で入力してください',
       });
     });
   });

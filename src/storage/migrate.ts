@@ -9,6 +9,7 @@
  * - v0.5:有効開口部に方角(direction)が無い(場所の「東面」等は方角へ移す)
  * - v0.6:有効開口部の記録・開口部に写真(photoIds・photoCaptions)が無い
  *   (結果の指導文 instructions は省略可能なため、無い案件はそのまま標準の指導文を使う)
+ * - v0.7:棟に各階の床面積(floorAreas)が無い
  */
 import type {
   BuildingInfo,
@@ -23,7 +24,8 @@ import type {
 } from '../types/inspection';
 
 /** 1棟のみだった頃の対象物情報 */
-export interface LegacyBuilding extends Omit<BuildingInfo, 'id' | 'label' | 'tenants' | 'floorCapacities' | 'openingRecords'> {
+export interface LegacyBuilding
+  extends Omit<BuildingInfo, 'id' | 'label' | 'tenants' | 'floorCapacities' | 'openingRecords' | 'floorAreas'> {
   name: string;
   address: string;
   ownerName?: string;
@@ -69,7 +71,7 @@ export function splitLegacyBuilding(
       representative: representative ?? personFromName(ownerName),
       witness: witness ?? personFromName(legacyWitness),
     },
-    building: { ...rest, id, label: '', tenants, floorCapacities: {}, openingRecords: [] },
+    building: { ...rest, id, label: '', tenants, floorCapacities: {}, openingRecords: [], floorAreas: {} },
   };
 }
 
@@ -89,6 +91,7 @@ function withDirection(o: WindowOpening): WindowOpening {
 }
 
 const needsMigration = (b: BuildingInfo) =>
+  !b.floorAreas ||
   !Array.isArray(b.openingRecords) ||
   b.openingRecords.some(
     (r) => !Array.isArray(r.photoIds) || r.openings.some((o) => typeof o.direction !== 'string' || !Array.isArray(o.photoIds)),
@@ -99,6 +102,7 @@ function withOpeningRecords(b: BuildingInfo): BuildingInfo {
   if (!needsMigration(b)) return b;
   return {
     ...b,
+    floorAreas: b.floorAreas ?? {},
     openingRecords: (b.openingRecords ?? []).map((r) => withPhotos({ ...r, openings: r.openings.map((o) => withPhotos(withDirection(o))) })),
   };
 }

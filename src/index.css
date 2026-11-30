@@ -1154,3 +1154,6 @@ fieldset.item-field > legend + * { clear: both; }
 .instr-group { margin-left: 8px; }
 .instr-group > summary { font-weight: 400; font-size: 0.9rem; }
 .instr-close { margin-top: 16px; }
+.computed-value { margin: 4px 0 0; font-size: 1rem; }
+.computed-value strong { font-size: 1.25rem; }
+.computed-value small { margin-left: 6px; color: var(--color-muted); font-size: 0.8rem; }

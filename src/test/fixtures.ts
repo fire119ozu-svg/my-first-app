@@ -13,6 +13,7 @@ export function makeBuilding(overrides: Partial<BuildingInfo> = {}): BuildingInf
     floorsBelow: 0,
     capacity: 0,
     floorCapacities: {},
+    floorAreas: {},
     isHighRise: false,
     hasWindowlessFloor: false,
     openingRecords: [],

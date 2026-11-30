@@ -30,6 +30,13 @@ export function effectiveUsages(building: BuildingInfo): UsageCategory[] {
   return [building.usage, ...building.subUsages.filter((u) => u !== building.usage)];
 }
 
+/** 入力された地階の床面積(現在の地下階数の範囲のみ) */
+function basementAreas(building: BuildingInfo): number[] {
+  return Object.entries(building.floorAreas ?? {})
+    .filter(([f]) => /^B\d+$/.test(f) && Number(f.slice(1)) <= building.floorsBelow)
+    .map(([, v]) => v);
+}
+
 /** 特定防火対象物か(16項は構成用途に特定用途を含めば16イ=特定) */
 export function isSpecifiedBuilding(building: BuildingInfo): boolean {
   return effectiveUsages(building).some((u) => getUsageInfo(u).isSpecified);
@@ -53,6 +60,10 @@ export function evaluateCondition(cond: ApplicabilityCondition, building: Buildi
       return building.floorsAbove >= cond.gte;
     case 'floorsBelow':
       return building.floorsBelow >= cond.gte;
+    case 'basementArea':
+      return basementAreas(building).reduce((a, b) => a + b, 0) >= cond.gte;
+    case 'basementFloorArea':
+      return basementAreas(building).some((v) => v >= cond.gte);
     case 'flag':
       return building[cond.flag];
     case 'hasEquipment':

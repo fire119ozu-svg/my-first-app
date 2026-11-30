@@ -4,6 +4,7 @@
  * - 敷地(名称・所在地・代表者・立会者)は案件で1つ
  * - 棟ごとに用途・規模・設備等を入力する
  * - 収容人員は階ごとに入力し、合計を算出する。16項はテナントごとに入力し、階ごとに自動で合計する
+ * - 床面積は階ごと(地階を含む)に入力でき、1階でも入力すると延べ面積はその合計になる(未入力なら延べ面積を直接入力)
  *
  * 数値欄は入力途中の空欄を許すため文字列で保持し、検証時に変換する。
  */
@@ -88,13 +89,15 @@ export type ScaleField = (typeof SCALE_FIELDS)[number];
 
 export type BuildingFormState = Omit<
   BuildingInfo,
-  ScaleField | 'usage' | 'renovation' | 'tenants' | 'capacity' | 'floorCapacities' | 'openingRecords'
+  ScaleField | 'usage' | 'renovation' | 'tenants' | 'capacity' | 'floorCapacities' | 'openingRecords' | 'floorAreas'
 > & {
   usage: UsageCategory | '';
   renovation: RenovationForm;
   tenants: TenantForm[];
   /** 階ごとの収容人員(16項以外) */
   floorCapacities: Record<FloorKey, string>;
+  /** 各階の床面積(㎡、地階を含む。任意) */
+  floorAreas: Record<FloorKey, string>;
   /** 有効開口部の記録(階ごと) */
   openingRecords: OpeningRecordForm[];
   /**
@@ -131,6 +134,7 @@ export function emptyBuildingForm(id = newId()): BuildingFormState {
     floorsAbove: '',
     floorsBelow: '0',
     floorCapacities: {},
+    floorAreas: {},
     capacityFallback: null,
     isHighRise: false,
     hasWindowlessFloor: false,
@@ -155,6 +159,7 @@ export function toBuildingForm(b: BuildingInfo): BuildingFormState {
       ? {}
       : Object.fromEntries(Object.entries(b.floorCapacities).map(([k, v]) => [k, String(v)])),
     capacityFallback: entered ? null : b.capacity,
+    floorAreas: Object.fromEntries(Object.entries(b.floorAreas ?? {}).map(([k, v]) => [k, String(v)])),
     openingRecords: toOpeningRecordForms(b.openingRecords ?? []),
     totalFloorArea: String(b.totalFloorArea),
     floorsAbove: String(b.floorsAbove),
@@ -181,6 +186,29 @@ export function formFloorKeys(form: Pick<BuildingFormState, 'floorsAbove' | 'flo
   const below = parseNumber(form.floorsBelow) ?? 0;
   if (above === null || !Number.isInteger(above) || above < 1 || !Number.isInteger(below)) return [];
   return floorKeys({ floorsAbove: above, floorsBelow: below });
+}
+
+export interface FloorAreaSummary {
+  /** 階ごとの床面積(入力のあった階のみ) */
+  byFloor: Record<FloorKey, number>;
+  /** 各階の合計(1階も入力が無ければ null) */
+  total: number | null;
+}
+
+/** 各階の床面積を集計する(現在の階構成に含まれる階のみ。数値として読めない入力は除く) */
+export function summarizeFloorArea(form: Pick<BuildingFormState, 'floorsAbove' | 'floorsBelow' | 'floorAreas'>): FloorAreaSummary {
+  const byFloor: Record<FloorKey, number> = {};
+  let sum = 0;
+  for (const f of formFloorKeys(form)) {
+    const raw = (form.floorAreas[f] ?? '').trim();
+    if (!raw) continue;
+    const v = parseNumber(raw);
+    if (v === null) continue;
+    byFloor[f] = v;
+    sum += v;
+  }
+  // 小数の誤差を丸める(0.1 + 0.2 等)
+  return { byFloor, total: Object.keys(byFloor).length ? Math.round(sum * 100) / 100 : null };
 }
 
 export interface CapacitySummary {
@@ -232,12 +260,14 @@ export function validateBuildingForm(form: BuildingFormState): {
 } {
   const errors: FormErrors = {};
   if (!form.usage) errors.usage = '用途を選択してください';
+  // 各階の床面積を1階でも入力した場合、延べ面積はその合計
+  const areas = summarizeFloorArea(form);
   const composite = !!form.usage && isCompositeUsage(form.usage);
 
   const nums = {} as Record<ScaleField, number>;
   for (const field of SCALE_FIELDS) {
     const rule = SCALE_RULES[field];
-    const v = parseNumber(form[field]);
+    const v = field === 'totalFloorArea' && areas.total !== null ? areas.total : parseNumber(form[field]);
     if (v === null) errors[field] = `${rule.label}を数値で入力してください`;
     else if (rule.integer && !Number.isInteger(v)) errors[field] = `${rule.label}は整数で入力してください`;
     else if (v < rule.min) errors[field] = `${rule.label}は${rule.min}以上で入力してください`;
@@ -265,7 +295,12 @@ export function validateBuildingForm(form: BuildingFormState): {
       });
     }
     if (!tenants.some((t) => t.usage)) errors.tenants = 'テナントを1件以上入力し、用途を選択してください';
-  } else {
+  }
+  for (const f of floors) {
+    const raw = (form.floorAreas[f] ?? '').trim();
+    if (raw && parseNumber(raw) === null) errors[`floorArea:${f}`] = `${floorLabel(f)}の床面積を数値で入力してください`;
+  }
+  if (!composite) {
     for (const f of floors) {
       if (parseCount(form.floorCapacities[f] ?? '') === undefined) {
         errors[`floor:${f}`] = `${floorLabel(f)}の収容人員を整数で入力してください`;
@@ -307,6 +342,7 @@ export function validateBuildingForm(form: BuildingFormState): {
       tenants: composite ? tenants : [],
       capacity: summary.total,
       floorCapacities: summary.byFloor,
+      floorAreas: areas.byFloor,
       openingRecords: openings.records,
       ...nums,
     },

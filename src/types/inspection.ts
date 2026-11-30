@@ -163,8 +163,10 @@ export interface BuildingInfo {
   tenants: Tenant[];
   /** 増改築の有無と内容(未入力は undefined) */
   renovation?: RenovationInfo;
-  /** 延べ面積(㎡) */
+  /** 延べ面積(㎡)。各階の床面積を入力した場合はその合計 */
   totalFloorArea: number;
+  /** 各階の床面積(㎡、地階を含む。入力した階のみ) */
+  floorAreas: Record<FloorKey, number>;
   /** 地上階数 */
   floorsAbove: number;
   /** 地下階数 */
@@ -235,6 +237,8 @@ export type ApplicabilityCondition =
   | { type: 'capacity'; gte: number }
   | { type: 'floorsAbove'; gte: number }
   | { type: 'floorsBelow'; gte: number }
+  | { type: 'basementArea'; gte: number }           // 地階の床面積の合計(各階の床面積を入力した場合)
+  | { type: 'basementFloorArea'; gte: number }      // いずれかの地階の床面積(同上)
   | { type: 'flag'; flag: BuildingFlag }
   | { type: 'hasEquipment'; equipment: FireEquipmentType }
   | { type: 'hasFacility'; facility: FacilityType }

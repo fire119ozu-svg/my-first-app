@@ -200,6 +200,8 @@ function OpeningRow(props: {
 function RecordCard(props: {
   record: OpeningRecordForm;
   target: PhotoTarget;
+  /** 規模で入力した各階の床面積(階を選んだときの初期値) */
+  floorAreas: Record<FloorKey, string>;
   floors: FloorKey[];
   /** 他の記録で使っている階(選択肢から除く) */
   usedFloors: FloorKey[];
@@ -207,7 +209,12 @@ function RecordCard(props: {
   onChange: (r: OpeningRecordForm) => void;
   onRemove: () => void;
 }) {
-  const { record: r, target, floors, usedFloors, errors, onChange, onRemove } = props;
+  const { record: r, target, floorAreas, floors, usedFloors, errors, onChange, onRemove } = props;
+  /** 階を選び直したとき、床面積が空(または前の階の床面積のまま)なら、選んだ階の床面積を入れる */
+  const changeFloor = (floor: FloorKey) => {
+    const auto = !r.floorArea.trim() || r.floorArea === (floorAreas[r.floor] ?? '');
+    onChange({ ...r, floor, floorArea: auto ? (floorAreas[floor] ?? '') : r.floorArea });
+  };
   const id = useId();
   const err = (k: string) => errors[`openingRecord:${r.id}:${k}`];
   const name = r.floor ? floorLabel(r.floor) : '階未選択';
@@ -220,7 +227,7 @@ function RecordCard(props: {
           <label className="sub-label" htmlFor={`${id}-floor`}>
             階
           </label>
-          <select id={`${id}-floor`} aria-label="記録する階" value={r.floor} onChange={(e) => onChange({ ...r, floor: e.target.value })}>
+          <select id={`${id}-floor`} aria-label="記録する階" value={r.floor} onChange={(e) => changeFloor(e.target.value)}>
             <option value="">選択</option>
             {r.floor && !floors.includes(r.floor) && <option value={r.floor}>{floorLabel(r.floor)}(範囲外)</option>}
             {floors
@@ -325,6 +332,8 @@ function RecordCard(props: {
 
 export function OpeningRecordsInput(props: {
   buildingId: string;
+  /** 規模で入力した各階の床面積(階を選んだときの初期値) */
+  floorAreas: Record<FloorKey, string>;
   photos: FormPhotoHandlers;
   records: OpeningRecordForm[];
   /** 地上階の一覧 */
@@ -332,7 +341,7 @@ export function OpeningRecordsInput(props: {
   errors: FormErrors;
   onChange: (v: OpeningRecordForm[]) => void;
 }) {
-  const { buildingId, photos, records, floors, errors, onChange } = props;
+  const { buildingId, floorAreas, photos, records, floors, errors, onChange } = props;
   const target: PhotoTarget = { buildingId, photos };
   const hasError = Object.keys(errors).some((k) => k.startsWith('opening'));
   const [open, setOpen] = useState(false);
@@ -347,7 +356,7 @@ export function OpeningRecordsInput(props: {
   const add = () => {
     // まだ記録していない一番下の階を選んでおく
     const next = floors.find((f) => !usedFloors.includes(f)) ?? '';
-    onChange([...records, emptyOpeningRecord(next)]);
+    onChange([...records, { ...emptyOpeningRecord(next), floorArea: next ? (floorAreas[next] ?? '') : '' }]);
   };
 
   return (
@@ -380,6 +389,7 @@ export function OpeningRecordsInput(props: {
                   key={r.id}
                   record={r}
                   target={target}
+                  floorAreas={floorAreas}
                   floors={floors}
                   usedFloors={usedFloors.filter((f) => f !== r.floor)}
                   errors={errors}

@@ -402,6 +402,17 @@ function addFindingsSheet(wb: Workbook, ctx: Ctx) {
 /** 1棟ぶんの階別記録の列(収容人員+階ごとの入力欄) */
 function perFloorColumns(ctx: Ctx, building: BuildingInfo) {
   const floors = floorKeys(building);
+  const areas = building.floorAreas ?? {};
+  const floorArea =
+    Object.keys(areas).length > 0
+      ? [
+          {
+            title: '床面積\n(㎡)',
+            value: (f: FloorKey): number | string | null => areas[f] ?? null,
+            total: Math.round(Object.values(areas).reduce((a, b) => a + b, 0) * 100) / 100 as number | null,
+          },
+        ]
+      : [];
   const capacity =
     Object.keys(building.floorCapacities).length > 0
       ? [
@@ -430,7 +441,7 @@ function perFloorColumns(ctx: Ctx, building: BuildingInfo) {
           total: sumPerFloor(value, floors).total as number | null,
         })),
     );
-  return { floors, columns: [...capacity, ...fields] };
+  return { floors, columns: [...floorArea, ...capacity, ...fields] };
 }
 
 function addPerFloorSheet(wb: Workbook, ctx: Ctx) {
@@ -510,12 +521,19 @@ function buildingRows(b: BuildingInfo): [string, string][] {
     .reverse()
     .map((f) => `${floorLabel(f)} ${b.floorCapacities[f]}人`)
     .join('、');
+  const areas = b.floorAreas ?? {};
+  const floorAreas = floorKeys(b)
+    .filter((f) => areas[f] !== undefined)
+    .reverse()
+    .map((f) => `${floorLabel(f)} ${areas[f].toLocaleString('ja-JP')}㎡`)
+    .join('、');
   return [
     ['用途', formatUsage(b)],
     ['区分', formatSpecified(b)],
-    ['延べ面積', `${b.totalFloorArea.toLocaleString('ja-JP')}㎡`],
+    ['延べ面積', `${b.totalFloorArea.toLocaleString('ja-JP')}㎡${floorAreas ? '(各階の床面積の合計)' : ''}`],
     ['地上階数', `${b.floorsAbove}階`],
     ['地下階数', `${b.floorsBelow}階`],
+    ...(floorAreas ? ([['階ごとの床面積', floorAreas]] as [string, string][]) : []),
     ['収容人員', `${b.capacity}人`],
     ['階ごとの収容人員', floorCaps],
     ...b.tenants.map((t, i): [string, string] => [
