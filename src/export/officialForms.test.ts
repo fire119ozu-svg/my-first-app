@@ -86,9 +86,11 @@ describe('official forms', () => {
       // 様式の字体は ＭＳ 明朝
       expect(ws.getCell(4, 1).font?.name).toBe('ＭＳ 明朝');
       expect(plainWs.getCell(4, 1).font?.name).toBe('ＭＳ 明朝');
-      // 決裁欄と通知書の枠は細い線(極細)
-      expect(ws.getCell(1, 1).border?.top?.style).toBe('hair');
-      expect(plainWs.getCell(21, 1).border?.top?.style).toBe('hair');
+      // 決裁欄と通知書の枠は濃い灰色の細線
+      expect(ws.getCell(1, 1).border?.top?.color?.argb).toBe('FF595959');
+      expect(plainWs.getCell(21, 1).border?.top?.color?.argb).toBe('FF595959');
+      // 縮小せず100%で印刷する(125%のPCで全体が縮んで右の余白が広がるのを防ぐ)
+      expect(plainWs.pageSetup.fitToPage).toBeFalsy();
       // 備考欄がある
       expect(plain).toContain('備\n考');
       // 押印欄は約1.5cm

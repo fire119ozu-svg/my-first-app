@@ -31,9 +31,11 @@ const NUMBER_LINE = '防第　　　　　　　　号';
 /** 改善計画・結果報告書の表の最低行数(枠数) */
 const MIN_PLAN_ROWS = 7;
 const thin = { style: 'thin' as const, color: { argb: 'FF000000' } };
-/** 細い罫線(極細)。通知書は細い線の原本に合わせる(利用者の指示) */
-const hair = { style: 'hair' as const, color: { argb: 'FF000000' } };
-type Line = typeof thin | typeof hair;
+/**
+ * 通知書の罫線。黒の細線では太く、極細(hair)では細すぎたため、細線を濃い灰色にして原本の線に近づける(利用者の指示)
+ */
+const light = { style: 'thin' as const, color: { argb: 'FF595959' } };
+type Line = typeof thin | typeof light;
 
 /** 指導事項(判定「否」)1件 */
 export interface Finding {
@@ -168,8 +170,8 @@ export const APPROVAL_ROLES = ['係', '主任', '係長', '統括', '副所長',
 function addApprovalBox(ws: Worksheet) {
   APPROVAL_ROLES.forEach((role, i) => {
     const col = 1 + i;
-    put(ws, 1, col, 1, col, role, { align: 'center', border: true, size: 9, line: hair });
-    put(ws, 2, col, 2, col, '', { border: true, line: hair });
+    put(ws, 1, col, 1, col, role, { align: 'center', border: true, size: 9, line: light });
+    put(ws, 2, col, 2, col, '', { border: true, line: light });
   });
 }
 
@@ -190,10 +192,13 @@ export function addNoticeSheet(
   { approval = false }: { approval?: boolean } = {},
 ) {
   const ws = wb.addWorksheet(approval ? '査察結果通知書(決裁用)' : '査察結果通知書');
-  // いま使っている様式の印刷物に合わせ、枠は用紙の左から約11%〜81%(右の余白を広く)、上は決裁欄の分だけ詰める
-  const width = 7.3;
-  setup(ws, { top: 0.5, bottom: 0.5, left: 0.95, right: 1.45, widths: Array.from({ length: COLS }, () => width) });
-  ws.pageSetup.fitToHeight = 1;
+  // いま使っている様式の印刷物に合わせ、枠は用紙の左から約12%〜82%、上は決裁欄の分だけ詰める。
+  // 「1ページに合わせる」縮小は使わない(画面の拡大率125%のPCでは列幅が少し広く計算され、全体が縮んで右の余白が広がるため)。
+  // 列幅は125%のPCで右端が約82%になる幅(100%のPCでは約80%)。右の余白は列幅が広く計算されても2ページ目に出ないよう広めにとる
+  const width = 7.2;
+  setup(ws, { top: 0.5, bottom: 0.5, left: 0.95, right: 0.6, widths: Array.from({ length: COLS }, () => width) });
+  ws.pageSetup.fitToPage = false;
+  ws.pageSetup.scale = 100;
   // 交付用と決裁用は同じ行構成(決裁用は1〜2行目に決裁欄を置くだけ)
   if (approval) addApprovalBox(ws);
   const site = c.site;
@@ -202,7 +207,7 @@ export function addNoticeSheet(
   const department = c.office?.department ?? '';
   const station = stationOf(department) || '○○消防署';
   const date = toWareki(c.inspectionDate);
-  const line = hair;
+  const line = light;
 
   put(ws, 4, 1, 4, 4, hasFindings ? '様式第4号' : '様式第4号の2');
   // 発送番号と日付は同じ文字数にして、左右の端をそろえる
