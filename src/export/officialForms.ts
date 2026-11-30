@@ -192,13 +192,10 @@ export function addNoticeSheet(
   { approval = false }: { approval?: boolean } = {},
 ) {
   const ws = wb.addWorksheet(approval ? '査察結果通知書(決裁用)' : '査察結果通知書');
-  // いま使っている様式の印刷物に合わせ、枠は用紙の左から約12%〜82%、上は決裁欄の分だけ詰める。
-  // 「1ページに合わせる」縮小は使わない(画面の拡大率125%のPCでは列幅が少し広く計算され、全体が縮んで右の余白が広がるため)。
-  // 列幅は125%のPCで右端が約82%になる幅(100%のPCでは約80%)。右の余白は列幅が広く計算されても2ページ目に出ないよう広めにとる
-  const width = 7.2;
-  setup(ws, { top: 0.5, bottom: 0.5, left: 0.95, right: 0.6, widths: Array.from({ length: COLS }, () => width) });
-  ws.pageSetup.fitToPage = false;
-  ws.pageSetup.scale = 100;
+  // 横幅は他の様式と同じ(10列・左右の余白0.7/0.6インチ)、1ページに合わせて印刷。上は決裁欄の分だけ詰める。
+  // (枠を狭めて原本の右余白に合わせた版は、職場のPCで横幅が小さすぎたため戻した。利用者の指示)
+  setup(ws, { top: 0.5, bottom: 0.5 });
+  ws.pageSetup.fitToHeight = 1;
   // 交付用と決裁用は同じ行構成(決裁用は1〜2行目に決裁欄を置くだけ)
   if (approval) addApprovalBox(ws);
   const site = c.site;
@@ -277,7 +274,7 @@ export function addNoticeSheet(
     [19, 18], // 立会者
     [20, 13],
     // 本文枠(文の下に余白を残す。長い場合は広げる)
-    [21, Math.max(BODY_FRAME, estimateLines(body, COLS * width * 0.95) * LINE + 8)],
+    [21, Math.max(BODY_FRAME, linesOf(body, 9.5) * LINE + 8)],
     [22, 28], // 受領年月日
     [23, 16], // 受領者氏名(2行分)
     [24, 16],

@@ -89,8 +89,6 @@ describe('official forms', () => {
       // 決裁欄と通知書の枠は濃い灰色の細線
       expect(ws.getCell(1, 1).border?.top?.color?.argb).toBe('FF595959');
       expect(plainWs.getCell(21, 1).border?.top?.color?.argb).toBe('FF595959');
-      // 縮小せず100%で印刷する(125%のPCで全体が縮んで右の余白が広がるのを防ぐ)
-      expect(plainWs.pageSetup.fitToPage).toBeFalsy();
       // 備考欄がある
       expect(plain).toContain('備\n考');
       // 押印欄は約1.5cm
