@@ -1,7 +1,8 @@
 /**
  * 高知市査察事務処理マニュアルの様式をExcelシートとして出力する。
  *
- *   様式第4号 査察結果通知書 … 常に出力(指導事項が無い場合は不備事項なしの文面)
+ *   様式第4号   査察結果通知書 … 判定「否」がある場合
+ *   様式第4号の2 査察結果通知書 … 判定「否」が無い場合(不備事項なしの文面)
  *   様式第5号 指導事項       … 判定「否」がある場合のみ
  *   様式第7号 改善計画・結果報告書 … 判定「否」がある場合のみ(関係者が記入する欄は空欄)
  *
@@ -9,11 +10,11 @@
  */
 import type ExcelJS from 'exceljs';
 import { getChecklistItem } from '../data/checklistItems';
-import { INSTRUCTIONS } from '../data/instructions';
+import { instructionFor } from '../data/instructions';
 import { buildingName, checklistOf, entryKey, formatInspector } from '../logic/inspectionCase';
 import type { BuildingInfo, ChecklistItem, InspectionCase, PersonInfo } from '../types/inspection';
 import { estimateLines } from './format';
-import { formatCitation, stationOf, toWareki } from './officialFormat';
+import { formatCitation, stationOf, toOfficialDigits, toWareki } from './officialFormat';
 
 type Worksheet = ExcelJS.Worksheet;
 
@@ -38,6 +39,14 @@ export interface Finding {
   bIndex: number;
   item: ChecklistItem;
   memo: string;
+  /** 指導文(選んだ文。未選択なら標準の指導文) */
+  instructions: string[];
+}
+
+/** 選んだ指導文(空・空白のみの文は除く)。1つも無ければ標準の指導文 */
+export function selectedInstructions(selected: string[] | undefined, itemId: string, building: BuildingInfo): string[] {
+  const list = (selected ?? []).map((t) => t.trim()).filter(Boolean);
+  return list.length ? list : [instructionFor(itemId, building)].filter(Boolean);
 }
 
 /** 判定「否」の項目を棟の順・項目の順に通し番号で並べる */
@@ -54,6 +63,7 @@ export function collectFindings(c: InspectionCase): Finding[] {
         bIndex,
         item,
         memo: c.entries[entryKey(building.id, item.id)]?.memo.trim() ?? '',
+        instructions: selectedInstructions(c.entries[entryKey(building.id, item.id)]?.instructions, item.id, building),
       })),
   );
 }
@@ -81,11 +91,11 @@ interface CellOpts {
   indent?: number;
 }
 
-/** 結合したセルに値を入れる(r1..r2 行, c1..c2 列。1始まり) */
+/** 結合したセルに値を入れる(r1..r2 行, c1..c2 列。1始まり)。数字は公用文の書き方(1桁は全角、2桁以上は半角)にそろえる */
 function put(ws: Worksheet, r1: number, c1: number, r2: number, c2: number, value: string, o: CellOpts = {}) {
   if (r1 !== r2 || c1 !== c2) ws.mergeCells(r1, c1, r2, c2);
   const cell = ws.getCell(r1, c1);
-  cell.value = value;
+  cell.value = toOfficialDigits(value);
   cell.font = { name: FONT, size: o.size ?? 10.5, bold: o.bold };
   cell.alignment = { horizontal: o.align ?? 'left', vertical: o.valign ?? 'middle', wrapText: true, indent: o.indent };
   if (o.border) box(ws, r1, c1, r2, c2);
@@ -142,7 +152,8 @@ function personLine(p: PersonInfo | undefined): string {
 }
 
 // ---------------------------------------------------------------------------
-// 様式第4号 査察結果通知書
+// 様式第4号・第4号の2 査察結果通知書
+// 指導事項がある場合は様式第4号、無い場合は様式第4号の2(本文以外は同じ)
 // ---------------------------------------------------------------------------
 
 export function addNoticeSheet(wb: ExcelJS.Workbook, c: InspectionCase, hasFindings: boolean) {
@@ -156,7 +167,7 @@ export function addNoticeSheet(wb: ExcelJS.Workbook, c: InspectionCase, hasFindi
   const station = stationOf(department) || '○○消防署';
   const date = toWareki(c.inspectionDate);
 
-  put(ws, 1, 1, 1, 3, '様式第4号');
+  put(ws, 1, 1, 1, 3, hasFindings ? '様式第4号' : '様式第4号の2');
   // 発送番号と日付は同じ文字数にして、左右の端をそろえる
   put(ws, 2, 7, 2, 10, NUMBER_LINE, { align: 'right' });
   put(ws, 3, 7, 3, 10, DATE_LINE, { align: 'right' });
@@ -167,27 +178,26 @@ export function addNoticeSheet(wb: ExcelJS.Workbook, c: InspectionCase, hasFindi
   put(ws, 7, 1, 7, 6, `${[rep?.title ?? '', rep?.name ?? ''].filter(Boolean).join('　')}　　様`);
 
   // 発信者(査察員:主担当者又は階級上位者の1名=検査員の1人目)
-  put(ws, 9, 5, 9, 6, '所　属');
+  // 記入例に合わせ、用紙の中央より右(見出しは6列目、値は7列目から)
+  put(ws, 9, 6, 9, 6, '所　属');
   put(ws, 9, 7, 9, 10, department);
-  put(ws, 10, 5, 10, 6, '査察員');
+  put(ws, 10, 6, 10, 6, '査察員');
   put(ws, 10, 7, 10, 10, lead ? formatInspector(lead).replace(' ', '　') : '');
 
   put(ws, 12, 1, 12, 10, '査　察　結　果　通　知　書', { align: 'center', bold: true, size: 14 });
   ws.getRow(12).height = 28;
 
-  put(ws, 14, 1, 14, 2, '所在地');
-  put(ws, 14, 3, 14, 10, site.address);
-  put(ws, 15, 1, 15, 2, '名　称');
-  put(ws, 15, 3, 15, 10, site.name);
-  put(ws, 16, 1, 16, 2, '立会者');
+  // 見出しの右に1字あけて続ける(見出しはいずれも3字分なので値の頭がそろう)
   const witness = personLine(site.witness);
-  put(ws, 16, 3, 16, 10, witness ? `${witness}　様` : '');
+  put(ws, 14, 1, 14, 10, `所在地　${site.address}`);
+  put(ws, 15, 1, 15, 10, `名　称　${site.name}`);
+  put(ws, 16, 1, 16, 10, `立会者　${witness ? `${witness}　様` : ''}`);
 
   // 本文
   const body = hasFindings
     ? `　上記対象物は${date}消防法第４条により立入検査を実施したところ、別紙のとおり火災予防上の不備事項があるので、是正するよう指導します。\n` +
       `　なお、この指導事項については通知書受領後20日以内に別添の改善計画・結果報告書に改善内容を記入し、${station}に提出してください。`
-    : `　上記対象物は${date}消防法第４条により立入検査を実施したところ、火災予防上の不備事項は認められませんでした。`;
+    : `　上記対象物は${date}消防法第４条により立入検査を実施したところ、特に火災予防上の不備事項がなかったので通知します。`;
   put(ws, 18, 1, 18, 10, body, { valign: 'top', border: true, indent: 1 });
   height(ws, 18, Math.max(5, linesOf(body, 9.5) + 1));
 
@@ -266,7 +276,8 @@ export function addGuidanceSheet(wb: ExcelJS.Workbook, c: InspectionCase, findin
       blank();
     }
     line(`${toZenkaku(f.no)}　${f.item.title}について(${formatCitation(f.item.legalBasis)})`, 0);
-    line(INSTRUCTIONS[f.item.id] ?? '', 2);
+    // 改行を含む文(例:「下記の方法」に続く(イ)(ロ))は行ごとに字下げする
+    for (const text of f.instructions) for (const para of text.split('\n')) line(para, 2);
     if (f.memo) line(`(${f.memo})`, 1);
     blank();
   }

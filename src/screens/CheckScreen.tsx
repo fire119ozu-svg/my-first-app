@@ -1,9 +1,11 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ExportSheet } from '../components/ExportSheet';
+import { InstructionSheet } from '../components/InstructionSheet';
 import { PhotoStrip } from '../components/PhotoStrip';
 import { ReferenceSheet } from '../components/ReferenceSheet';
 import { Header, HeaderLink } from '../components/Header';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
+import { instructionFor } from '../data/instructions';
 import { groupByCategory } from '../logic/extractChecklist';
 import { asPerFloor, asText, floorKeys, floorLabel, sumPerFloor } from '../logic/floors';
 import { getUsageInfo } from '../data/usageCategories';
@@ -37,6 +39,7 @@ import {
 } from '../types/inspection';
 
 const NO_PHOTOS: string[] = [];
+const NO_INSTRUCTIONS: string[] = [];
 const NO_CAPTIONS: Record<string, string> = {};
 
 function photoErrorMessage(e: unknown): string {
@@ -96,6 +99,10 @@ export function CheckScreen({ caseId }: { caseId: string }) {
   );
   const onMemo = useCallback(
     (key: string, memo: string) => commit((c) => updateEntry(c, key, { memo })),
+    [commit],
+  );
+  const onInstructions = useCallback(
+    (key: string, instructions: string[]) => commit((c) => updateEntry(c, key, { instructions })),
     [commit],
   );
 
@@ -313,6 +320,8 @@ export function CheckScreen({ caseId }: { caseId: string }) {
                 readOnly={readOnly}
                 onResult={onResult}
                 onMemo={onMemo}
+                standardInstruction={instructionFor(item.id, building)}
+                onInstructions={onInstructions}
                 onField={onField}
                 pendingPhotos={pendingPhotos[keyOf(item.id)] ?? 0}
                 onAddPhotos={onAddPhotos}
@@ -376,6 +385,9 @@ interface CardProps {
   readOnly: boolean;
   onResult: (key: string, result: CheckResult | null) => void;
   onMemo: (key: string, memo: string) => void;
+  /** 標準の指導文(棟の状況による) */
+  standardInstruction: string;
+  onInstructions: (key: string, instructions: string[]) => void;
   onField: (key: string, fieldKey: string, value: ItemFieldValue) => void;
   pendingPhotos: number;
   onAddPhotos: (key: string, files: File[]) => void;
@@ -392,6 +404,8 @@ const CheckItemCard = memo(function CheckItemCard({
   readOnly,
   onResult,
   onMemo,
+  standardInstruction,
+  onInstructions,
   onField,
   pendingPhotos,
   onAddPhotos,
@@ -399,6 +413,8 @@ const CheckItemCard = memo(function CheckItemCard({
   onPhotoCaption,
 }: CardProps) {
   const result = entry?.result ?? null;
+  const [choosing, setChoosing] = useState(false);
+  const selected = entry?.instructions ?? NO_INSTRUCTIONS;
   return (
     <article className={`check-card${result ? ` r-${result}` : ''}`}>
       <div className="check-card-head">
@@ -462,6 +478,31 @@ const CheckItemCard = memo(function CheckItemCard({
         placeholder={result === 'nonCompliant' ? '指摘箇所など(例:2階 厨房出入口)※指導事項に記載' : 'メモ'}
         onChange={(v) => onMemo(key, v)}
       />
+      {/* 指導文:判定「否」のとき(または選択済みのとき)に表示 */}
+      {(result === 'nonCompliant' || selected.length > 0) && (
+        <div className="instr-block">
+          <span className="instr-label">指導文{selected.length === 0 && <small>(標準)</small>}</span>
+          <ul className={selected.length === 0 ? 'muted' : ''}>
+            {(selected.length ? selected : [standardInstruction]).map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          <button type="button" className="secondary-btn instr-open" onClick={() => setChoosing(true)}>
+            {readOnly ? '指導文を見る' : '指導文を選ぶ・追加'}
+          </button>
+        </div>
+      )}
+      {choosing && (
+        <InstructionSheet
+          itemId={item.id}
+          title={item.title}
+          standard={standardInstruction}
+          selected={selected}
+          readOnly={readOnly}
+          onChange={(next) => onInstructions(key, next)}
+          onClose={() => setChoosing(false)}
+        />
+      )}
     </article>
   );
 });

@@ -374,6 +374,11 @@ export interface CheckEntry {
   photoIds?: string[];
   /** 写真ごとのコメント(撮影場所など)。写真ID → コメント */
   photoCaptions?: Record<string, string>;
+  /**
+   * 指導事項(様式第5号)に記載する指導文(選んだ順)。例文・自分で追加した文の本文をそのまま持つ。
+   * 未選択(undefined または空)のときは標準の指導文を使う。
+   */
+  instructions?: string[];
   /** ISO 8601 */
   updatedAt: string;
 }
