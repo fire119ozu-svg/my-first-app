@@ -38,3 +38,15 @@ export function stationOf(department: string): string {
   const m = department.match(/^(.*?消防署)/);
   return m ? m[1] : '';
 }
+
+/**
+ * 公用文の数字の書き方にそろえる:1桁の数字は全角、2桁以上は半角。
+ * 例:令和8年11月30日 → 令和８年11月30日、第4条 → 第４条、088-856-9902 はそのまま。
+ * 位取りのカンマ・小数点を含む数(1,000・1.5)は半角の1つの数として扱う。
+ */
+export function toOfficialDigits(text: string): string {
+  return text.replace(/[0-9０-９]+(?:[,，][0-9０-９]{3})*(?:[.．][0-9０-９]+)?/g, (m) => {
+    const half = m.replace(/[０-９，．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    return /^\d$/.test(half) ? String.fromCharCode(half.charCodeAt(0) + 0xfee0) : half;
+  });
+}

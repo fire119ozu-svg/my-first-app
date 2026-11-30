@@ -45,10 +45,10 @@ describe('official forms', () => {
     expect(names).not.toContain('指導事項');
     expect(names).not.toContain('改善計画・結果報告書');
     const all = texts(wb.getWorksheet('査察結果通知書')!).join('|');
-    expect(all).toContain('令和8年11月27日消防法第４条により立入検査を実施したところ、特に火災予防上の不備事項がなかったので通知します。');
+    expect(all).toContain('令和８年11月27日消防法第４条により立入検査を実施したところ、特に火災予防上の不備事項がなかったので通知します。');
     // 指導事項が無い場合は様式第4号の2
-    expect(texts(wb.getWorksheet('査察結果通知書')!)).toContain('様式第4号の2');
-    expect(texts(wb.getWorksheet('査察結果通知書')!)).not.toContain('様式第4号');
+    expect(texts(wb.getWorksheet('査察結果通知書')!)).toContain('様式第４号の２');
+    expect(texts(wb.getWorksheet('査察結果通知書')!)).not.toContain('様式第４号');
     expect(all).not.toContain('別紙');
   });
 
@@ -56,17 +56,17 @@ describe('official forms', () => {
     const c = updateEntry(createCase(site, [a], meta), entryKey('a', 'EQ-001'), { result: 'nonCompliant' });
     const t = texts((await load(c)).getWorksheet('査察結果通知書')!);
     const all = t.join('|');
-    expect(t).toContain('様式第4号');
-    expect(t).not.toContain('様式第4号の2');
+    expect(t).toContain('様式第４号');
+    expect(t).not.toContain('様式第４号の２');
     // 発送番号と日付は同じ文字数(右寄せで左右の端がそろう)
     const no = t.find((x) => x.startsWith('防第'))!;
     const date = t.find((x) => x.startsWith('令和') && x.endsWith('日') && x.length < 15)!;
     expect(no).toMatch(/^防第　+号$/);
     expect(no.length).toBe(date.length);
-    expect(t).toContain('高知市〇〇町1番1号');
+    expect(t).toContain('高知市〇〇町１番１号');
     expect(t).toContain('〇〇株式会社');
     expect(t).toContain('代表取締役　高知太郎　　様');
-    expect(t).toContain('高知市中央消防署特別消防第1係');
+    expect(t).toContain('高知市中央消防署特別消防第１係');
     expect(t).toContain('消防司令補　消防太郎'); // 1人目の検査員のみ
     expect(all).not.toContain('山田');
     expect(t).toContain('〇〇株式会社 総務部 土佐花子　様');
@@ -91,14 +91,14 @@ describe('official forms', () => {
 
     const wb = await load(c);
     const g = texts(wb.getWorksheet('指導事項')!);
-    expect(g).toContain('令和8年11月27日');
+    expect(g).toContain('令和８年11月27日');
     expect(g).toContain('棟　：　本館');
     expect(g).toContain('棟　：　倉庫棟');
-    expect(g).toContain('１　消火器について(法第17条、令第10条、規則第6条から第9条)');
+    expect(g).toContain('１　消火器について(法第17条、令第10条、規則第６条から第９条)');
     expect(g).toContain('　　消火器具を消防法令に定める技術上の基準により設置し、維持すること。');
     expect(g).toContain('　(屋上:ボイラー設備)');
-    expect(g).toContain('２　防炎物品の使用について(法第8条の3、令第4条の3)');
-    expect(g).toContain('３　消火器について(法第17条、令第10条、規則第6条から第9条)');
+    expect(g).toContain('２　防炎物品の使用について(法第８条の３、令第４条の３)');
+    expect(g).toContain('３　消火器について(法第17条、令第10条、規則第６条から第９条)');
     expect(g.indexOf('棟　：　本館')).toBeLessThan(g.indexOf('棟　：　倉庫棟'));
   });
 
@@ -111,7 +111,7 @@ describe('official forms', () => {
     expect(t).toContain('　高知市中央消防署長　　様');
     expect(t).toContain('〇〇ビル');
     expect(t).toContain('代表取締役　高知太郎');
-    expect(t).toContain('　令和8年11月27日の消防法第４条に基づく指導事項の改修について、下記のとおり報告します。');
+    expect(t).toContain('　令和８年11月27日の消防法第４条に基づく指導事項の改修について、下記のとおり報告します。');
     expect(t).toContain('消火器について');
     expect(t).toContain('防炎物品の使用について');
     // 担当者氏名は査察員(検査員の1人目)

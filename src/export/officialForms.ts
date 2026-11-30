@@ -14,7 +14,7 @@ import { INSTRUCTIONS } from '../data/instructions';
 import { buildingName, checklistOf, entryKey, formatInspector } from '../logic/inspectionCase';
 import type { BuildingInfo, ChecklistItem, InspectionCase, PersonInfo } from '../types/inspection';
 import { estimateLines } from './format';
-import { formatCitation, stationOf, toWareki } from './officialFormat';
+import { formatCitation, stationOf, toOfficialDigits, toWareki } from './officialFormat';
 
 type Worksheet = ExcelJS.Worksheet;
 
@@ -82,11 +82,11 @@ interface CellOpts {
   indent?: number;
 }
 
-/** 結合したセルに値を入れる(r1..r2 行, c1..c2 列。1始まり) */
+/** 結合したセルに値を入れる(r1..r2 行, c1..c2 列。1始まり)。数字は公用文の書き方(1桁は全角、2桁以上は半角)にそろえる */
 function put(ws: Worksheet, r1: number, c1: number, r2: number, c2: number, value: string, o: CellOpts = {}) {
   if (r1 !== r2 || c1 !== c2) ws.mergeCells(r1, c1, r2, c2);
   const cell = ws.getCell(r1, c1);
-  cell.value = value;
+  cell.value = toOfficialDigits(value);
   cell.font = { name: FONT, size: o.size ?? 10.5, bold: o.bold };
   cell.alignment = { horizontal: o.align ?? 'left', vertical: o.valign ?? 'middle', wrapText: true, indent: o.indent };
   if (o.border) box(ws, r1, c1, r2, c2);
