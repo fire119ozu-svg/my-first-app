@@ -45,7 +45,7 @@ describe('official forms', () => {
     expect(names).not.toContain('指導事項');
     expect(names).not.toContain('改善計画・結果報告書');
     const all = texts(wb.getWorksheet('査察結果通知書')!).join('|');
-    expect(all).toContain('令和8年11月27日消防法第４条により立入検査を実施したところ，特に火災予防上の不備事項がなかったので通知します。');
+    expect(all).toContain('令和8年11月27日消防法第４条により立入検査を実施したところ、特に火災予防上の不備事項がなかったので通知します。');
     // 指導事項が無い場合は様式第4号の2
     expect(texts(wb.getWorksheet('査察結果通知書')!)).toContain('様式第4号の2');
     expect(texts(wb.getWorksheet('査察結果通知書')!)).not.toContain('様式第4号');

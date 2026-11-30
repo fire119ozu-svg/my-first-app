@@ -169,9 +169,10 @@ export function addNoticeSheet(wb: ExcelJS.Workbook, c: InspectionCase, hasFindi
   put(ws, 7, 1, 7, 6, `${[rep?.title ?? '', rep?.name ?? ''].filter(Boolean).join('　')}　　様`);
 
   // 発信者(査察員:主担当者又は階級上位者の1名=検査員の1人目)
-  put(ws, 9, 5, 9, 6, '所　属');
+  // 記入例に合わせ、用紙の中央より右(見出しは6列目、値は7列目から)
+  put(ws, 9, 6, 9, 6, '所　属');
   put(ws, 9, 7, 9, 10, department);
-  put(ws, 10, 5, 10, 6, '査察員');
+  put(ws, 10, 6, 10, 6, '査察員');
   put(ws, 10, 7, 10, 10, lead ? formatInspector(lead).replace(' ', '　') : '');
 
   put(ws, 12, 1, 12, 10, '査　察　結　果　通　知　書', { align: 'center', bold: true, size: 14 });
@@ -189,7 +190,7 @@ export function addNoticeSheet(wb: ExcelJS.Workbook, c: InspectionCase, hasFindi
   const body = hasFindings
     ? `　上記対象物は${date}消防法第４条により立入検査を実施したところ、別紙のとおり火災予防上の不備事項があるので、是正するよう指導します。\n` +
       `　なお、この指導事項については通知書受領後20日以内に別添の改善計画・結果報告書に改善内容を記入し、${station}に提出してください。`
-    : `　上記対象物は${date}消防法第４条により立入検査を実施したところ，特に火災予防上の不備事項がなかったので通知します。`;
+    : `　上記対象物は${date}消防法第４条により立入検査を実施したところ、特に火災予防上の不備事項がなかったので通知します。`;
   put(ws, 18, 1, 18, 10, body, { valign: 'top', border: true, indent: 1 });
   height(ws, 18, Math.max(5, linesOf(body, 9.5) + 1));
 
