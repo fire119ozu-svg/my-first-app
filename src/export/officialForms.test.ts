@@ -77,28 +77,30 @@ describe('official forms', () => {
       // 決裁欄以外は同じ内容
       const roles = ['係', '主任', '係長', '統括', '副所長', '署長'];
       expect(approval.filter((t) => t && !roles.includes(t))).toEqual(plain.filter(Boolean));
-      // 決裁欄は様式番号のすぐ下・日付の左(2行目の2〜7列目)、押印欄は3〜4行目
+      // 決裁欄は用紙の最上部・様式番号の上(1行目の1〜6列目)、押印欄は2行目
       const ws = wb.getWorksheet('査察結果通知書(決裁用)')!;
       const plainWs = wb.getWorksheet('査察結果通知書')!;
-      expect(ws.getCell(2, 2).value).toBe('係');
+      expect(ws.getCell(1, 1).value).toBe('係');
+      expect(ws.getCell(1, 6).value).toBe('署長');
+      expect(String(ws.getCell(4, 1).value)).toMatch(/^様式第４号/);
       // 様式の字体は ＭＳ 明朝
-      expect(ws.getCell(1, 2).font?.name).toBe('ＭＳ 明朝');
-      expect(plainWs.getCell(1, 2).font?.name).toBe('ＭＳ 明朝');
-      expect(ws.getCell(2, 7).value).toBe('署長');
+      expect(ws.getCell(4, 1).font?.name).toBe('ＭＳ 明朝');
+      expect(plainWs.getCell(4, 1).font?.name).toBe('ＭＳ 明朝');
+      // 決裁欄と通知書の枠は濃い灰色の細線
+      expect(ws.getCell(1, 1).border?.top?.color?.argb).toBe('FF595959');
+      expect(plainWs.getCell(21, 1).border?.top?.color?.argb).toBe('FF595959');
       // 備考欄がある
       expect(plain).toContain('備\n考');
-      expect(ws.getCell(4, 2).isMerged).toBe(true);
-      // 押印欄は約1.5cm(日付の行+4行目)、その下に宛名までの余白(5行目)
-      const stamp = (ws.getRow(3).height ?? 18) + (ws.getRow(4).height ?? 18);
+      // 押印欄は約1.5cm
+      const stamp = ws.getRow(2).height ?? 0;
       expect(stamp).toBeGreaterThanOrEqual(36);
       expect(stamp).toBeLessThanOrEqual(46);
-      expect(ws.getRow(5).height).toBeGreaterThan(0);
       // 交付用と行の高さ・各欄の位置がすべて同じ(宛名以下も下がらない)
       expect(ws.rowCount).toBe(plainWs.rowCount);
       for (let r = 1; r <= plainWs.rowCount; r++) {
         expect(ws.getRow(r).height, `row ${r}`).toBe(plainWs.getRow(r).height);
         for (let col = 8; col <= 10; col++) expect(ws.getCell(r, col).value, `${r},${col}`).toEqual(plainWs.getCell(r, col).value);
-        if (r >= 5) expect(ws.getCell(r, 1).value, `row ${r}`).toEqual(plainWs.getCell(r, 1).value);
+        if (r >= 3) expect(ws.getCell(r, 1).value, `row ${r}`).toEqual(plainWs.getCell(r, 1).value);
       }
     }
   });
@@ -117,8 +119,8 @@ describe('official forms', () => {
     expect(t).toContain('高知市〇〇町１番１号');
     expect(t).toContain('〇〇株式会社');
     expect(t).toContain('代表取締役　高知太郎　　様');
-    expect(t).toContain('高知市中央消防署特別消防第１係');
-    expect(t).toContain('消防司令補　消防太郎'); // 1人目の検査員のみ
+    expect(t).toContain('　　所　属　高知市中央消防署特別消防第１係');
+    expect(t).toContain('　　査察員　消防司令補　消防太郎'); // 1人目の検査員のみ。見出しは標題の「通」にそろえる
     expect(all).not.toContain('山田');
     // 所在地・名称・立会者は見出しの右に1字あけて続ける
     expect(t).toContain('所在地　高知市〇〇町１番１号');
