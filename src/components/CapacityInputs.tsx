@@ -261,3 +261,56 @@ export function TenantsInput(props: {
     </fieldset>
   );
 }
+
+/** 各階の床面積(任意。地階を含む)。1階でも入力すると延べ面積はその合計になる */
+export function FloorAreaInput(props: {
+  floors: FloorKey[];
+  values: Record<FloorKey, string>;
+  errors: FormErrors;
+  total: number | null;
+  onChange: (v: Record<FloorKey, string>) => void;
+}) {
+  const { floors, values, errors, total, onChange } = props;
+  const hasError = Object.keys(errors).some((k) => k.startsWith('floorArea:'));
+  return (
+    <fieldset className={`field capacity-field${hasError ? ' has-error' : ''}`}>
+      <legend className="field-label">床面積(階ごと・任意)</legend>
+      <p className="field-hint">入力すると延べ面積は各階の合計になります。有効開口部の床面積や、地階の床面積による判定にも使います。</p>
+      {floors.length === 0 ? (
+        <p className="muted small">地上階数・地下階数を入力すると、階ごとの入力欄が表示されます。</p>
+      ) : (
+        <div className="floor-grid">
+          {floors.map((f) => {
+            const err = errors[`floorArea:${f}`];
+            return (
+              <label key={f} className={`floor-row${err ? ' has-error' : ''}`}>
+                <span className="floor-name">{floorLabel(f)}</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  className="item-field-input num"
+                  aria-label={`${floorLabel(f)}の床面積`}
+                  value={values[f] ?? ''}
+                  onChange={(e) => onChange({ ...values, [f]: e.target.value })}
+                />
+                <span className="unit">㎡</span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+      <div className="capacity-total">
+        <span>
+          合計 <strong>{total === null ? '―' : total.toLocaleString('ja-JP')}</strong> ㎡
+        </span>
+      </div>
+      {Object.entries(errors)
+        .filter(([k]) => k.startsWith('floorArea:'))
+        .map(([k, m]) => (
+          <p key={k} className="field-error">
+            {m}
+          </p>
+        ))}
+    </fieldset>
+  );
+}

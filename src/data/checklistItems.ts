@@ -30,6 +30,10 @@ const area = (gte: number): ApplicabilityCondition => ({ type: 'totalFloorArea',
 const capacity = (gte: number): ApplicabilityCondition => ({ type: 'capacity', gte });
 const floorsAbove = (gte: number): ApplicabilityCondition => ({ type: 'floorsAbove', gte });
 const floorsBelow = (gte: number): ApplicabilityCondition => ({ type: 'floorsBelow', gte });
+/** 地階の床面積の合計(各階の床面積を入力した場合のみ判定できる) */
+const basementArea = (gte: number): ApplicabilityCondition => ({ type: 'basementArea', gte });
+/** いずれかの地階の床面積(同上) */
+const basementFloor = (gte: number): ApplicabilityCondition => ({ type: 'basementFloorArea', gte });
 const has = (equipment: FireEquipmentType): ApplicabilityCondition => ({ type: 'hasEquipment', equipment });
 const facility = (f: FacilityType): ApplicabilityCondition => ({ type: 'hasFacility', facility: f });
 const and = (...conditions: ApplicabilityCondition[]): ApplicabilityCondition => ({ type: 'and', conditions });
@@ -312,10 +316,11 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
         and(usage('11', '15'), area(1000)),
         floorsAbove(11),
         singleStaircase,
+        basementFloor(300),
       ),
     ),
     severity: 'high',
-    note: '6項ハは利用者を入居・宿泊させるものは面積によらず必要。地階・無窓階・3階以上の階は階ごとの基準あり。',
+    note: '6項ハは利用者を入居・宿泊させるものは面積によらず必要。地階・無窓階・3階以上の階は床面積300㎡以上で必要(地階は各階の床面積を入力した場合に判定)。',
     fields: [
       { key: 'receiverLocation', kind: 'text', label: '受信機設置場所', placeholder: '例:1階 管理人室' },
     ],
@@ -422,9 +427,9 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     checkPoint:
       '送水口の表示・障害物・キャップの有無。送水区域・選択弁の系統図が掲示されているか。散水ヘッド周囲の散水障害がないか。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第28条の2'), law('消防法施行規則', '第30条の2〜第30条の3')],
-    condition: requiredOrInstalled('connectedSprinkler', and(usage('16の2'), area(700))),
+    condition: requiredOrInstalled('connectedSprinkler', or(and(usage('16の2'), area(700)), basementArea(700))),
     severity: 'medium',
-    note: '設置義務は地階の床面積の合計700㎡以上で判定(地下街は延べ700㎡以上)。地階の床面積は入力項目にないため、設置済みの場合に抽出する。',
+    note: '設置義務は地階の床面積の合計700㎡以上(地下街は延べ700㎡以上)。地階の床面積は各階の床面積を入力した場合に判定する。',
     fields: [
       { key: 'inletLocation', kind: 'text', label: '送水口の場所', placeholder: '例:建物東側 駐車場入口横' },
     ],
@@ -449,6 +454,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
       or(
         and(usage('16の2'), area(1000)),
         and(usage(...U2, '4', '10', ...U13), area(1000), or(floorsBelow(1), windowless)),
+        and(usage(...U2, '4', '10', ...U13), basementFloor(1000)),
       ),
     ),
     severity: 'medium',
@@ -480,9 +486,12 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     title: 'ガス漏れ火災警報設備',
     checkPoint: '受信機の電源・表示、検知器の設置位置・有効期限。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第21条の2'), law('消防法施行規則', '第24条の2の2〜第24条の2の4')],
-    condition: requiredOrInstalled('gasLeakAlarm', and(usage('16の2', '16の3'), area(1000))),
+    condition: requiredOrInstalled(
+      'gasLeakAlarm',
+      or(and(usage('16の2', '16の3'), area(1000)), and(specified, basementArea(1000))),
+    ),
     severity: 'medium',
-    note: '特定用途の地階で床面積1000㎡以上のもの等にも設置義務あり。',
+    note: '特定防火対象物の地階で床面積の合計1000㎡以上のもの等に設置義務あり(地階は各階の床面積を入力した場合に判定)。',
   },
 
   // ===== 避難施設の管理 =====

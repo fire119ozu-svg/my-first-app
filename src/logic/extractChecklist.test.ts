@@ -118,4 +118,23 @@ describe('設置済みの消防用設備等', () => {
     expect(ids(building({ installedEquipment: ['fireWater'] }))).toContain('EQ-017');
     expect(ids(building({ isHighRise: true, totalFloorArea: 25000, floorsAbove: 12 }))).toContain('EQ-017');
   });
+
+describe('地階の床面積による判定(各階の床面積を入力した場合)', () => {
+  const base = { usage: '15' as const, totalFloorArea: 1500, floorsAbove: 2, floorsBelow: 2, capacity: 30 };
+  it('連結散水設備は地階の床面積の合計700㎡以上', () => {
+    expect(ids(building({ ...base, floorAreas: { B1: 400, B2: 300, '1': 400, '2': 400 } }))).toContain('EQ-015');
+    expect(ids(building({ ...base, floorAreas: { B1: 400, B2: 299, '1': 400, '2': 400 } }))).not.toContain('EQ-015');
+    // 地下階数を減らした場合、範囲外の階は数えない
+    expect(ids(building({ ...base, floorsBelow: 1, floorAreas: { B1: 400, B2: 300 } }))).not.toContain('EQ-015');
+  });
+  it('ガス漏れ火災警報設備は特定防火対象物の地階の合計1000㎡以上', () => {
+    expect(ids(building({ ...base, usage: '4', floorAreas: { B1: 600, B2: 400 } }))).toContain('EQ-014');
+    expect(ids(building({ ...base, floorAreas: { B1: 600, B2: 400 } }))).not.toContain('EQ-014');
+  });
+  it('自動火災報知設備は床面積300㎡以上の地階がある場合', () => {
+    const small = { ...base, totalFloorArea: 900 };
+    expect(ids(building({ ...small, floorAreas: { B1: 300 } }))).toContain('EQ-004');
+    expect(ids(building({ ...small, floorAreas: { B1: 299, B2: 299 } }))).not.toContain('EQ-004');
+  });
+});
 });

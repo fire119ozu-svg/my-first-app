@@ -1,12 +1,20 @@
 import { EQUIPMENT_OPTIONS, FACILITY_OPTIONS, NOTIFICATION_OPTIONS, NOTIFICATION_STATUS_OPTIONS } from '../data/labels';
 import { USAGE_CATEGORIES } from '../data/usageCategories';
-import { emptyTenant, formFloorKeys, summarizeCapacity, type BuildingFormState, type FormErrors, type RenovationForm } from '../logic/buildingForm';
+import {
+  emptyTenant,
+  formFloorKeys,
+  summarizeCapacity,
+  summarizeFloorArea,
+  type BuildingFormState,
+  type FormErrors,
+  type RenovationForm,
+} from '../logic/buildingForm';
 import { isCompositeUsage } from '../logic/extractChecklist';
 import { renovationPhotoKey } from '../logic/inspectionCase';
 import { floorLabel } from '../logic/floors';
 import { windowlessFloors, type OpeningRecordForm } from '../logic/openings';
 import type { UsageCategory } from '../types/inspection';
-import { FloorCapacityInput, TenantsInput } from './CapacityInputs';
+import { FloorAreaInput, FloorCapacityInput, TenantsInput } from './CapacityInputs';
 import { ChipGroup, Field, NumberInput, Section, Segmented, TextInput, Toggle } from './controls';
 import { OpeningRecordsInput } from './OpeningRecordsInput';
 import { withCaption, withoutPhoto, type FormPhotoHandlers } from './formPhotos';
@@ -35,6 +43,7 @@ export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
   const composite = !!form.usage && isCompositeUsage(form.usage);
   const floors = formFloorKeys(form);
   const summary = summarizeCapacity(form);
+  const areas = summarizeFloorArea(form);
   const windowless = windowlessFloors(form.openingRecords);
   const renovationKey = renovationPhotoKey(form.id);
 
@@ -114,11 +123,22 @@ export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
       </Section>
 
       <Section title={`${title}の規模`}>
-        <NumberInput label="延べ面積" unit="㎡" decimal value={form.totalFloorArea} error={errors.totalFloorArea} onChange={(v) => set('totalFloorArea', v)} />
+        {areas.total === null ? (
+          <NumberInput label="延べ面積" unit="㎡" decimal value={form.totalFloorArea} error={errors.totalFloorArea} onChange={(v) => set('totalFloorArea', v)} />
+        ) : (
+          // 各階の床面積を入力した場合は、その合計(直接は入力しない)
+          <div className="field">
+            <span className="field-label">延べ面積</span>
+            <p className="computed-value">
+              <strong>{areas.total.toLocaleString('ja-JP')}</strong> ㎡<small>(各階の床面積の合計)</small>
+            </p>
+          </div>
+        )}
         <div className="field-row">
           <NumberInput label="地上階数" unit="階" value={form.floorsAbove} error={errors.floorsAbove} onChange={(v) => set('floorsAbove', v)} />
           <NumberInput label="地下階数" unit="階" value={form.floorsBelow} error={errors.floorsBelow} onChange={(v) => set('floorsBelow', v)} />
         </div>
+        <FloorAreaInput floors={floors} values={form.floorAreas} errors={errors} total={areas.total} onChange={(v) => set('floorAreas', v)} />
         {composite ? (
           <TenantsInput
             tenants={form.tenants}
@@ -144,6 +164,7 @@ export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
         <div className="section-body">
           <OpeningRecordsInput
             buildingId={form.id}
+            floorAreas={form.floorAreas}
             photos={photos}
             records={form.openingRecords}
             floors={floors.filter((f) => !f.startsWith('B'))}

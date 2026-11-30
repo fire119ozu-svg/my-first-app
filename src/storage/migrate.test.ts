@@ -102,10 +102,12 @@ describe('migrateCase', () => {
   });
   it('adds empty opening records to buildings saved before they existed', () => {
     const c = createCase(makeSite(), [makeBuilding()], { inspectionDate: '2026-11-27', inspectors: [] });
-    const { openingRecords: _o, ...oldBuilding } = c.buildings[0];
+    const { openingRecords: _o, floorAreas: _f, ...oldBuilding } = c.buildings[0];
     void _o;
+    void _f;
     const old = { ...c, buildings: [oldBuilding] } as unknown as InspectionCase;
     expect(migrateCase(old).buildings[0].openingRecords).toEqual([]);
+    expect(migrateCase(old).buildings[0].floorAreas).toEqual({});
     expect(migrateCase(legacyCase()).buildings[0].openingRecords).toEqual([]);
   });
   it('moves a direction written in the opening location into the direction field', () => {
