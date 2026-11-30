@@ -138,3 +138,20 @@ describe('地階の床面積による判定(各階の床面積を入力した場
   });
 });
 });
+
+describe('屋内消火栓設備の基準面積の緩和(令第11条第2項)', () => {
+  const b = { usage: '5ロ' as const, totalFloorArea: 866.74, floorsAbove: 3, capacity: 30 };
+  it('構造が未選択・その他なら緩和なし(700㎡)', () => {
+    expect(ids(building(b))).toContain('EQ-002');
+    expect(ids(building({ ...b, structure: 'other' }))).toContain('EQ-002');
+  });
+  it('耐火構造(又は準耐火・内装難燃)は2倍、耐火構造・内装難燃は3倍', () => {
+    expect(ids(building({ ...b, structure: 'fireResistant' }))).not.toContain('EQ-002');
+    expect(ids(building({ ...b, totalFloorArea: 1400, structure: 'fireResistant' }))).toContain('EQ-002');
+    expect(ids(building({ ...b, totalFloorArea: 2099, structure: 'fireResistantFinish' }))).not.toContain('EQ-002');
+    expect(ids(building({ ...b, totalFloorArea: 2100, structure: 'fireResistantFinish' }))).toContain('EQ-002');
+  });
+  it('設置済みなら構造によらず抽出(維持管理の確認)', () => {
+    expect(ids(building({ ...b, structure: 'fireResistantFinish', installedEquipment: ['indoorHydrant'] }))).toContain('EQ-002');
+  });
+});

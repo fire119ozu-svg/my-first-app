@@ -2,10 +2,16 @@ import type {
   FacilityType,
   FireEquipmentType,
   NotificationStatus,
-  NotificationType,
-} from '../types/inspection';
+  NotificationType, BuildingStructure } from '../types/inspection';
 
 /** 消防用設備等(表示順) */
+/** 主要構造部・内装の区分(屋内消火栓設備の基準面積の緩和:令第11条第2項) */
+export const STRUCTURE_OPTIONS: { value: BuildingStructure; label: string; short: string }[] = [
+  { value: 'fireResistantFinish', label: '3倍:耐火構造・内装難燃', short: '耐火構造・内装難燃' },
+  { value: 'fireResistant', label: '2倍:耐火構造/準耐火構造・内装難燃', short: '耐火構造又は準耐火構造・内装難燃' },
+  { value: 'other', label: '緩和なし:その他', short: 'その他' },
+];
+
 export const EQUIPMENT_OPTIONS: { value: FireEquipmentType; label: string }[] = [
   { value: 'extinguisher', label: '消火器' },
   { value: 'indoorHydrant', label: '屋内消火栓' },

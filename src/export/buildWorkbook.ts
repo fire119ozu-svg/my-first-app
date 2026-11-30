@@ -15,6 +15,7 @@
 import type ExcelJS from 'exceljs';
 import { addGuidanceSheet, addImprovementSheet, addNoticeSheet, collectFindings } from './officialForms';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
+import { STRUCTURE_OPTIONS } from '../data/labels';
 import { floorKeys, floorLabel, sumPerFloor, asPerFloor } from '../logic/floors';
 import { buildingName, caseProgress, checklistOf, entryKey, formatInspector } from '../logic/inspectionCase';
 import {
@@ -548,6 +549,7 @@ function buildingRows(b: BuildingInfo): [string, string][] {
         .filter(Boolean)
         .join(' / '),
     ]),
+    ['構造(主要構造部・内装)', STRUCTURE_OPTIONS.find((o) => o.value === b.structure)?.short ?? '未選択'],
     ['高層建築物(31m超)', yesNo(b.isHighRise)],
     ['無窓階', yesNo(b.hasWindowlessFloor)],
     ...(b.openingRecords ?? []).map((rec): [string, string] => [`有効開口部 ${floorLabel(rec.floor)}`, formatOpeningRecord(rec)]),

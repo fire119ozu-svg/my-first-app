@@ -175,6 +175,10 @@ export interface BuildingInfo {
   capacity: number;
   /** 階ごとの収容人員(16項ではテナントの収容人員を階ごとに合計したもの) */
   floorCapacities: Record<FloorKey, number>;
+  /**
+   * 主要構造部・内装(屋内消火栓設備の基準面積の緩和:令第11条第2項)。未選択は undefined(緩和なし)
+   */
+  structure?: BuildingStructure;
   /** 高さ31mを超えるか(高層建築物:法第8条の2、第8条の3) */
   isHighRise: boolean;
   /** 無窓階の有無(令第10条第1項第1号) */
@@ -234,6 +238,7 @@ export type ApplicabilityCondition =
   | { type: 'usage'; in: UsageCategory[] }
   | { type: 'specified' }                           // 特定防火対象物
   | { type: 'totalFloorArea'; gte: number }
+  | { type: 'hydrantArea'; gte: number }            // 延べ面積(構造により基準面積を2倍・3倍:令第11条第2項)
   | { type: 'capacity'; gte: number }
   | { type: 'floorsAbove'; gte: number }
   | { type: 'floorsBelow'; gte: number }
@@ -245,6 +250,14 @@ export type ApplicabilityCondition =
   | { type: 'and'; conditions: ApplicabilityCondition[] }
   | { type: 'or'; conditions: ApplicabilityCondition[] }
   | { type: 'not'; condition: ApplicabilityCondition };
+
+/**
+ * 主要構造部・内装の区分(令第11条第2項)
+ * - fireResistantFinish:主要構造部が耐火構造で、壁・天井の室内に面する部分の仕上げが難燃材料 → 基準面積3倍
+ * - fireResistant:主要構造部が耐火構造(上記以外)、または準耐火構造で壁・天井の仕上げが難燃材料 → 2倍
+ * - other:その他(緩和なし)
+ */
+export type BuildingStructure = 'fireResistantFinish' | 'fireResistant' | 'other';
 
 /** BuildingInfo のうち真偽値の項目 */
 export type BuildingFlag =
@@ -260,6 +273,8 @@ export interface ChecklistItem {
   /** 一意なID(例: "FM-001")。保存済み案件の結果と紐づくため変更しないこと。 */
   id: string;
   category: CheckCategory;
+  /** 消防用設備等の項目の場合、対応する設備(設置済みかどうかの表示・指導文の使い分けに使う) */
+  equipment?: FireEquipmentType;
   /** 項目名(現場画面の見出し) */
   title: string;
   /** 確認ポイント(何を見るか) */

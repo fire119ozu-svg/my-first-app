@@ -30,6 +30,11 @@ export function effectiveUsages(building: BuildingInfo): UsageCategory[] {
   return [building.usage, ...building.subUsages.filter((u) => u !== building.usage)];
 }
 
+/** 屋内消火栓設備の基準面積の倍率(令第11条第2項) */
+export function structureMultiplier(building: Pick<BuildingInfo, 'structure'>): number {
+  return building.structure === 'fireResistantFinish' ? 3 : building.structure === 'fireResistant' ? 2 : 1;
+}
+
 /** 入力された地階の床面積(現在の地下階数の範囲のみ) */
 function basementAreas(building: BuildingInfo): number[] {
   return Object.entries(building.floorAreas ?? {})
@@ -54,6 +59,8 @@ export function evaluateCondition(cond: ApplicabilityCondition, building: Buildi
       return isSpecifiedBuilding(building);
     case 'totalFloorArea':
       return building.totalFloorArea >= cond.gte;
+    case 'hydrantArea':
+      return building.totalFloorArea >= cond.gte * structureMultiplier(building);
     case 'capacity':
       return building.capacity >= cond.gte;
     case 'floorsAbove':

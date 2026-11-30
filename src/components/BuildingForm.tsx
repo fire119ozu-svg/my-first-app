@@ -1,4 +1,4 @@
-import { EQUIPMENT_OPTIONS, FACILITY_OPTIONS, NOTIFICATION_OPTIONS, NOTIFICATION_STATUS_OPTIONS } from '../data/labels';
+import { EQUIPMENT_OPTIONS, FACILITY_OPTIONS, NOTIFICATION_OPTIONS, NOTIFICATION_STATUS_OPTIONS, STRUCTURE_OPTIONS } from '../data/labels';
 import { USAGE_CATEGORIES } from '../data/usageCategories';
 import {
   emptyTenant,
@@ -13,7 +13,7 @@ import { isCompositeUsage } from '../logic/extractChecklist';
 import { renovationPhotoKey } from '../logic/inspectionCase';
 import { floorLabel } from '../logic/floors';
 import { windowlessFloors, type OpeningRecordForm } from '../logic/openings';
-import type { UsageCategory } from '../types/inspection';
+import type { BuildingStructure, UsageCategory } from '../types/inspection';
 import { FloorAreaInput, FloorCapacityInput, TenantsInput } from './CapacityInputs';
 import { ChipGroup, Field, NumberInput, Section, Segmented, TextInput, Toggle } from './controls';
 import { OpeningRecordsInput } from './OpeningRecordsInput';
@@ -175,6 +175,27 @@ export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
       </section>
 
       <Section title="構造・管理">
+        <Field label="構造(主要構造部・内装)" hint="屋内消火栓設備の基準面積の緩和(令第11条第2項)に使います。3倍:主要構造部が耐火構造で、壁・天井の仕上げが難燃材料。2倍:耐火構造(その他)、又は準耐火構造で仕上げが難燃材料">
+          {(id) => (
+            <select
+              id={id}
+              value={form.structure ?? ''}
+              onChange={(e) => {
+                const v = e.target.value as BuildingStructure | '';
+                const { structure: _s, ...rest } = form;
+                void _s;
+                onChange(v ? { ...rest, structure: v } : rest);
+              }}
+            >
+              <option value="">未選択(緩和なし)</option>
+              {STRUCTURE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
         <Toggle label="高層建築物" description="高さ31m超" checked={form.isHighRise} onChange={(v) => set('isHighRise', v)} />
         <Toggle
           label="無窓階あり"

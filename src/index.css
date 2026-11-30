@@ -1157,3 +1157,15 @@ fieldset.item-field > legend + * { clear: both; }
 .computed-value { margin: 4px 0 0; font-size: 1rem; }
 .computed-value strong { font-size: 1.25rem; }
 .computed-value small { margin-left: 6px; color: var(--color-muted); font-size: 0.8rem; }
+
+/* ---------- 設置状況の表示 ---------- */
+.install-badge {
+  display: inline-block;
+  margin: 6px 0 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.install-badge.installed { background: #e7f4ec; color: var(--color-ok); }
+.install-badge.required { background: #fff4e0; color: var(--color-warn); }
