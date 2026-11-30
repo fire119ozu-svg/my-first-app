@@ -19,7 +19,8 @@ import { formatCitation, stationOf, toOfficialDigits, toWareki } from './officia
 
 type Worksheet = ExcelJS.Worksheet;
 
-const FONT = '游明朝';
+/** 様式の字体(Windows の Excel の表記。全角のＭＳ+半角スペース) */
+const FONT = 'ＭＳ 明朝';
 /** A4縦に収まる10列のグリッド(1列 ≒ 半角8.6文字) */
 const COLS = 10;
 const COL_WIDTH = 8.6;

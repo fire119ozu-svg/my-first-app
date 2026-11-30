@@ -72,6 +72,9 @@ describe('official forms', () => {
       const ws = wb.getWorksheet('査察結果通知書(決裁用)')!;
       const plainWs = wb.getWorksheet('査察結果通知書')!;
       expect(ws.getCell(2, 2).value).toBe('係');
+      // 様式の字体は ＭＳ 明朝
+      expect(ws.getCell(1, 1).font?.name).toBe('ＭＳ 明朝');
+      expect(plainWs.getCell(1, 1).font?.name).toBe('ＭＳ 明朝');
       expect(ws.getCell(2, 7).value).toBe('署長');
       expect(ws.getCell(4, 2).isMerged).toBe(true);
       // 押印欄は約1.5cm(日付の行+4行目)、その下に宛名までの余白(5行目)
