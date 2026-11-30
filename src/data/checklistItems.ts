@@ -27,6 +27,8 @@ import { USAGE_6I } from './usageCategories';
 
 const usage = (...codes: UsageCategory[]): ApplicabilityCondition => ({ type: 'usage', in: codes });
 const area = (gte: number): ApplicabilityCondition => ({ type: 'totalFloorArea', gte });
+/** 延べ面積(屋内消火栓設備:構造により基準面積を2倍・3倍) */
+const hydrantArea = (gte: number): ApplicabilityCondition => ({ type: 'hydrantArea', gte });
 const capacity = (gte: number): ApplicabilityCondition => ({ type: 'capacity', gte });
 const floorsAbove = (gte: number): ApplicabilityCondition => ({ type: 'floorsAbove', gte });
 const floorsBelow = (gte: number): ApplicabilityCondition => ({ type: 'floorsBelow', gte });
@@ -224,6 +226,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-001',
     category: 'equipment',
+    equipment: 'extinguisher',
     title: '消火器',
     checkPoint:
       '適正な能力単位・歩行距離20m以内で設置されているか。標識、設置位置(床面から1.5m以下)、使用期限、本体の腐食・変形、安全栓の脱落がないか。',
@@ -249,6 +252,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-002',
     category: 'equipment',
+    equipment: 'indoorHydrant',
     title: '屋内消火栓設備',
     checkPoint:
       '消火栓箱の前に障害物がないか。表示灯が点灯しているか。ホース・ノズルの損傷、ポンプの起動・非常電源の状態。',
@@ -256,18 +260,19 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     condition: requiredOrInstalled(
       'indoorHydrant',
       or(
-        and(usage(...U1), area(500)),
-        and(usage(...U2, ...U3, '4', ...U5, ...U6, ...U9, '10', ...U12, '14'), area(700)),
-        and(usage('11', '15'), area(1000)),
+        and(usage(...U1), hydrantArea(500)),
+        and(usage(...U2, ...U3, '4', ...U5, ...U6, ...U9, '10', ...U12, '14'), hydrantArea(700)),
+        and(usage('11', '15'), hydrantArea(1000)),
         and(usage('16の2'), area(150)),
       ),
     ),
     severity: 'high',
-    note: '主要構造部が耐火構造・準耐火構造で内装制限ありの場合は基準面積が2倍・3倍となる。地階・無窓階・4階以上の階は別基準。',
+    note: '基準面積は、主要構造部が耐火構造で内装を難燃材料としたものは3倍、耐火構造(その他)又は準耐火構造で内装を難燃材料としたものは2倍(対象物情報の「構造」で判定)。地階・無窓階・4階以上の階は別基準(150㎡等)。',
   },
   {
     id: 'EQ-003',
     category: 'equipment',
+    equipment: 'sprinkler',
     title: 'スプリンクラー設備',
     checkPoint:
       'ヘッド周囲の散水障害(物品の積み上げ・間仕切り)がないか。制御弁の開閉状態、送水口の表示・障害物、ポンプ・非常電源の状態。',
@@ -288,6 +293,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-016',
     category: 'equipment',
+    equipment: 'specialExtinguishing',
     title: '特殊消火設備',
     checkPoint:
       '(水噴霧・泡・不活性ガス・ハロゲン化物・粉末)手動起動装置の表示・障害物、放出表示灯・音響警報装置の状態。貯蔵容器・選択弁・配管の損傷、容器の圧力・薬剤量。防護区画の開口部・換気装置の自動閉止。不活性ガス等は防護区画への出入口の注意表示。',
@@ -302,6 +308,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-004',
     category: 'equipment',
+    equipment: 'autoFireAlarm',
     title: '自動火災報知設備',
     checkPoint:
       '受信機の電源・地区表示灯、ベル停止・音響停止スイッチが定位置か。感知器の未警戒区域(間仕切り変更・塗装)や障害がないか。発信機の前に障害物がないか。',
@@ -328,6 +335,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-005',
     category: 'equipment',
+    equipment: 'fireDeptNotification',
     title: '消防機関へ通報する火災報知設備',
     checkPoint:
       '火災通報装置の電源、通報先・通報内容の設定が適正か。6項イ(1)(2)・6項ロ等は自動火災報知設備と連動しているか。',
@@ -346,6 +354,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-006',
     category: 'equipment',
+    equipment: 'emergencyAlarm',
     title: '非常警報設備(非常ベル・放送設備等)',
     checkPoint: '起動装置・表示灯の状態、音響装置の鳴動、非常電源。放送設備は操作部の位置・スピーカーの障害。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第24条'), law('消防法施行規則', '第25条の2')],
@@ -359,6 +368,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-007',
     category: 'equipment',
+    equipment: 'evacuationDevice',
     title: '避難器具',
     checkPoint: '設置場所に障害物がないか。降下空間・降着面が確保されているか。標識・操作方法の表示、器具の損傷。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第25条'), law('消防法施行規則', '第26条〜第27条')],
@@ -381,6 +391,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-008',
     category: 'equipment',
+    equipment: 'guideLight',
     title: '誘導灯・誘導標識',
     checkPoint: '誘導灯が常時点灯しているか。視認障害(物品・看板)がないか。非常電源(バッテリー)の点検。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第26条'), law('消防法施行規則', '第28条の2〜第28条の3')],
@@ -398,6 +409,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-009',
     category: 'equipment',
+    equipment: 'leakageAlarm',
     title: '漏電火災警報器',
     checkPoint: '受信機の電源表示、作動試験の状態、変流器の設置状況。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第22条'), law('消防法施行規則', '第24条の3')],
@@ -408,6 +420,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-010',
     category: 'equipment',
+    equipment: 'standpipe',
     title: '連結送水管',
     checkPoint: '送水口の表示・障害物・キャップの有無。放水口格納箱の表示と内部の状態。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第29条'), law('消防法施行規則', '第30条の4')],
@@ -423,6 +436,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-015',
     category: 'equipment',
+    equipment: 'connectedSprinkler',
     title: '連結散水設備',
     checkPoint:
       '送水口の表示・障害物・キャップの有無。送水区域・選択弁の系統図が掲示されているか。散水ヘッド周囲の散水障害がないか。',
@@ -437,6 +451,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-011',
     category: 'equipment',
+    equipment: 'emergencyOutlet',
     title: '非常コンセント設備',
     checkPoint: '表示灯の点灯、保護箱の表示・障害物、非常電源。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第29条の2'), law('消防法施行規則', '第31条の2')],
@@ -446,6 +461,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-012',
     category: 'equipment',
+    equipment: 'smokeExhaust',
     title: '排煙設備',
     checkPoint: '手動起動装置の表示・障害物、排煙口の開放障害、排煙機・非常電源の状態。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第28条'), law('消防法施行規則', '第30条')],
@@ -463,6 +479,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-013',
     category: 'equipment',
+    equipment: 'outdoorHydrant',
     title: '屋外消火栓設備',
     checkPoint: '消火栓・ホース格納箱の表示・障害物、ホースの損傷、ポンプの状態。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第19条'), law('消防法施行規則', '第22条')],
@@ -473,6 +490,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-017',
     category: 'equipment',
+    equipment: 'fireWater',
     title: '消防用水',
     checkPoint: '標識の掲出、採水口・吸管投入孔の障害物、消防ポンプ自動車が接近できる経路の確保、必要な水量が保たれているか。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第27条')],
@@ -483,6 +501,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'EQ-014',
     category: 'equipment',
+    equipment: 'gasLeakAlarm',
     title: 'ガス漏れ火災警報設備',
     checkPoint: '受信機の電源・表示、検知器の設置位置・有効期限。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第21条の2'), law('消防法施行規則', '第24条の2の2〜第24条の2の4')],

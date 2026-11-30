@@ -10,6 +10,7 @@
  * - v0.6:有効開口部の記録・開口部に写真(photoIds・photoCaptions)が無い
  *   (結果の指導文 instructions は省略可能なため、無い案件はそのまま標準の指導文を使う)
  * - v0.7:棟に各階の床面積(floorAreas)が無い
+ *   (構造 structure は省略可能。無い棟は緩和なしとして扱う)
  */
 import type {
   BuildingInfo,

@@ -321,6 +321,7 @@ export function CheckScreen({ caseId }: { caseId: string }) {
                 onResult={onResult}
                 onMemo={onMemo}
                 standardInstruction={instructionFor(item.id, building)}
+                installed={item.equipment ? building.installedEquipment.includes(item.equipment) : undefined}
                 onInstructions={onInstructions}
                 onField={onField}
                 pendingPhotos={pendingPhotos[keyOf(item.id)] ?? 0}
@@ -387,6 +388,8 @@ interface CardProps {
   onMemo: (key: string, memo: string) => void;
   /** 標準の指導文(棟の状況による) */
   standardInstruction: string;
+  /** 消防用設備等の項目:設置済みか(対象物情報の「設置済みの消防用設備等」)。それ以外は undefined */
+  installed: boolean | undefined;
   onInstructions: (key: string, instructions: string[]) => void;
   onField: (key: string, fieldKey: string, value: ItemFieldValue) => void;
   pendingPhotos: number;
@@ -405,6 +408,7 @@ const CheckItemCard = memo(function CheckItemCard({
   onResult,
   onMemo,
   standardInstruction,
+  installed,
   onInstructions,
   onField,
   pendingPhotos,
@@ -422,6 +426,12 @@ const CheckItemCard = memo(function CheckItemCard({
         <h3>{item.title}</h3>
         <span className="item-id">{item.id}</span>
       </div>
+      {installed !== undefined && (
+        // 設置済みでない設備の項目は、用途・規模から設置義務があると判定して抽出したもの
+        <p className={`install-badge ${installed ? 'installed' : 'required'}`}>
+          {installed ? '設置済み' : '設置義務あり・未設置(設置状況を確認)'}
+        </p>
+      )}
       <p className="check-point">{item.checkPoint}</p>
       <details className="check-legal">
         <summary>根拠法令{item.note ? '・補足' : ''}</summary>
