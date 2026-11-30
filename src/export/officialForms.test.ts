@@ -69,7 +69,10 @@ describe('official forms', () => {
     expect(t).toContain('高知市中央消防署特別消防第１係');
     expect(t).toContain('消防司令補　消防太郎'); // 1人目の検査員のみ
     expect(all).not.toContain('山田');
-    expect(t).toContain('〇〇株式会社 総務部 土佐花子　様');
+    // 所在地・名称・立会者は見出しの右に1字あけて続ける
+    expect(t).toContain('所在地　高知市〇〇町１番１号');
+    expect(t).toContain('名　称　〇〇ビル');
+    expect(t).toContain('立会者　〇〇株式会社 総務部 土佐花子　様');
     expect(all).toContain('別紙のとおり火災予防上の不備事項があるので、是正するよう指導します。');
     expect(all).toContain('高知市中央消防署に提出してください。');
     expect(all).toContain('ＴＥＬ　088-000-0000');

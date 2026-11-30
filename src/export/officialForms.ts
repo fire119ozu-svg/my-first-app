@@ -178,13 +178,11 @@ export function addNoticeSheet(wb: ExcelJS.Workbook, c: InspectionCase, hasFindi
   put(ws, 12, 1, 12, 10, '査　察　結　果　通　知　書', { align: 'center', bold: true, size: 14 });
   ws.getRow(12).height = 28;
 
-  put(ws, 14, 1, 14, 2, '所在地');
-  put(ws, 14, 3, 14, 10, site.address);
-  put(ws, 15, 1, 15, 2, '名　称');
-  put(ws, 15, 3, 15, 10, site.name);
-  put(ws, 16, 1, 16, 2, '立会者');
+  // 見出しの右に1字あけて続ける(見出しはいずれも3字分なので値の頭がそろう)
   const witness = personLine(site.witness);
-  put(ws, 16, 3, 16, 10, witness ? `${witness}　様` : '');
+  put(ws, 14, 1, 14, 10, `所在地　${site.address}`);
+  put(ws, 15, 1, 15, 10, `名　称　${site.name}`);
+  put(ws, 16, 1, 16, 10, `立会者　${witness ? `${witness}　様` : ''}`);
 
   // 本文
   const body = hasFindings
