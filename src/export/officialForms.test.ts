@@ -52,6 +52,43 @@ describe('official forms', () => {
     expect(all).not.toContain('別紙');
   });
 
+  it('通知書は交付用と決裁用の2枚で、決裁用だけに決裁欄(係〜署長)があり、内容は同じ', async () => {
+    for (const hasFinding of [false, true]) {
+      let c = createCase(site, [a], meta);
+      if (hasFinding) c = updateEntry(c, entryKey('a', 'EQ-001'), { result: 'nonCompliant' });
+      const wb = await load(c);
+      const names = wb.worksheets.map((w) => w.name);
+      expect(names.slice(0, 2)).toEqual(['査察結果通知書', '査察結果通知書(決裁用)']);
+      const plain = texts(wb.getWorksheet('査察結果通知書')!);
+      const approval = texts(wb.getWorksheet('査察結果通知書(決裁用)')!);
+      for (const role of ['係', '主任', '係長', '統括', '副所長', '署長']) {
+        expect(approval).toContain(role);
+        expect(plain).not.toContain(role);
+      }
+      // 決裁欄以外は同じ内容
+      const roles = ['係', '主任', '係長', '統括', '副所長', '署長'];
+      expect(approval.filter((t) => t && !roles.includes(t))).toEqual(plain.filter(Boolean));
+      // 決裁欄は様式番号のすぐ下・日付の左(2行目の2〜7列目)、押印欄は3〜4行目
+      const ws = wb.getWorksheet('査察結果通知書(決裁用)')!;
+      const plainWs = wb.getWorksheet('査察結果通知書')!;
+      expect(ws.getCell(2, 2).value).toBe('係');
+      expect(ws.getCell(2, 7).value).toBe('署長');
+      expect(ws.getCell(4, 2).isMerged).toBe(true);
+      // 押印欄は約1.5cm(日付の行+4行目)、その下に宛名までの余白(5行目)
+      const stamp = (ws.getRow(3).height ?? 18) + (ws.getRow(4).height ?? 18);
+      expect(stamp).toBeGreaterThanOrEqual(36);
+      expect(stamp).toBeLessThanOrEqual(46);
+      expect(ws.getRow(5).height).toBeGreaterThan(0);
+      // 交付用と行の高さ・各欄の位置がすべて同じ(宛名以下も下がらない)
+      expect(ws.rowCount).toBe(plainWs.rowCount);
+      for (let r = 1; r <= plainWs.rowCount; r++) {
+        expect(ws.getRow(r).height, `row ${r}`).toBe(plainWs.getRow(r).height);
+        for (let col = 8; col <= 10; col++) expect(ws.getCell(r, col).value, `${r},${col}`).toEqual(plainWs.getCell(r, col).value);
+        if (r >= 5) expect(ws.getCell(r, 1).value, `row ${r}`).toEqual(plainWs.getCell(r, 1).value);
+      }
+    }
+  });
+
   it('fills the notice from the case', async () => {
     const c = updateEntry(createCase(site, [a], meta), entryKey('a', 'EQ-001'), { result: 'nonCompliant' });
     const t = texts((await load(c)).getWorksheet('査察結果通知書')!);
