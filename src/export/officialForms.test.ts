@@ -37,6 +37,15 @@ function texts(ws: ExcelJS.Worksheet): string[] {
 }
 
 describe('official forms', () => {
+  it('全シートに表示設定がある(無いと画面の拡大率125%のPCで行の高さが0.8倍に縮む)', async () => {
+    const c = updateEntry(createCase(site, [a], meta), entryKey('a', 'EQ-001'), { result: 'nonCompliant' });
+    const buf = await buildWorkbook(ExcelJS, c).xlsx.writeBuffer();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    expect(wb.worksheets.length).toBeGreaterThan(3);
+    for (const ws of wb.worksheets) expect(ws.views.length, ws.name).toBeGreaterThan(0);
+  });
+
   it('outputs only the notice (no findings wording) when nothing is non-compliant', async () => {
     const c = updateEntry(createCase(site, [a], meta), entryKey('a', 'FM-001'), { result: 'compliant' });
     const wb = await load(c);
