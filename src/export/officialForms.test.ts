@@ -68,19 +68,19 @@ describe('official forms', () => {
       // 決裁欄以外は同じ内容
       const roles = ['係', '主任', '係長', '統括', '副所長', '署長'];
       expect(approval.filter((t) => t && !roles.includes(t))).toEqual(plain.filter(Boolean));
-      // 決裁欄は日付の下(4行目)の中央(3〜8列目)、押印欄は5行目
+      // 決裁欄は様式番号のすぐ下・日付の左(2行目の1〜6列目)、押印欄は3〜4行目
       const ws = wb.getWorksheet('査察結果通知書(決裁用)')!;
       const plainWs = wb.getWorksheet('査察結果通知書')!;
-      expect(ws.getCell(4, 3).value).toBe('係');
-      expect(ws.getCell(4, 8).value).toBe('署長');
-      expect(ws.getRow(5).height).toBeGreaterThanOrEqual(40);
-      // 様式番号・発送番号・日付は交付用と同じ行・同じ高さ(印刷位置が同じ)
-      for (let r = 1; r <= 3; r++) {
+      expect(ws.getCell(2, 1).value).toBe('係');
+      expect(ws.getCell(2, 6).value).toBe('署長');
+      expect(ws.getCell(4, 1).isMerged).toBe(true);
+      // 交付用と行の高さ・各欄の位置がすべて同じ(宛名以下も下がらない)
+      expect(ws.rowCount).toBe(plainWs.rowCount);
+      for (let r = 1; r <= plainWs.rowCount; r++) {
         expect(ws.getRow(r).height, `row ${r}`).toBe(plainWs.getRow(r).height);
-        for (let col = 1; col <= 10; col++) expect(ws.getCell(r, col).value, `${r},${col}`).toEqual(plainWs.getCell(r, col).value);
+        for (let col = 7; col <= 10; col++) expect(ws.getCell(r, col).value, `${r},${col}`).toEqual(plainWs.getCell(r, col).value);
+        if (r >= 5) expect(ws.getCell(r, 1).value, `row ${r}`).toEqual(plainWs.getCell(r, 1).value);
       }
-      // 交付用には決裁欄の行が無い(4行目は日付と名宛人の間の余白)
-      expect(plainWs.getCell(4, 3).value ?? null).toBeNull();
     }
   });
 

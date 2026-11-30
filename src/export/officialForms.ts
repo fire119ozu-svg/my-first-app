@@ -155,16 +155,17 @@ function personLine(p: PersonInfo | undefined): string {
 /** 決裁欄の項目(左から) */
 export const APPROVAL_ROLES = ['係', '主任', '係長', '統括', '副所長', '署長'];
 
-/** 決裁欄:row 行目に項目名、次の行に押印欄、その次の行は余白。用紙の中央(3〜8列目) */
-function addApprovalBox(ws: Worksheet, row: number) {
+/**
+ * 決裁欄:様式番号のすぐ下、発送番号・日付の左(1〜6列目)。
+ * 2行目に項目名、3〜4行目(日付の行と、日付と名宛人の間の余白)を押印欄にする。
+ * 行を追加しないので、交付用と各欄の位置は同じ
+ */
+function addApprovalBox(ws: Worksheet) {
   APPROVAL_ROLES.forEach((role, i) => {
-    const col = 3 + i;
-    put(ws, row, col, row, col, role, { align: 'center', border: true, size: 9 });
-    put(ws, row + 1, col, row + 1, col, '', { border: true });
+    const col = 1 + i;
+    put(ws, 2, col, 2, col, role, { align: 'center', border: true, size: 9 });
+    put(ws, 3, col, 4, col, '', { border: true });
   });
-  ws.getRow(row).height = 16;
-  ws.getRow(row + 1).height = 46; // 押印できる高さ
-  ws.getRow(row + 2).height = 6;
 }
 
 // ---------------------------------------------------------------------------
@@ -181,10 +182,9 @@ export function addNoticeSheet(
   const ws = wb.addWorksheet(approval ? '査察結果通知書(決裁用)' : '査察結果通知書');
   setup(ws);
   ws.pageSetup.fitToHeight = 1;
-  // 決裁用は日付(3行目)の下に決裁欄(項目名・押印欄・余白の3行)を挟み、4行目以降を3行下げる。
-  // 様式番号・発送番号・日付の位置は交付用と同じ。交付用の配置は変えない
-  const R = (row: number) => (approval && row >= 4 ? row + 3 : row);
-  if (approval) addApprovalBox(ws, 4);
+  // 交付用と決裁用は同じ行構成(決裁用は空いている場所に決裁欄を置くだけ)
+  const R = (row: number) => row;
+  if (approval) addApprovalBox(ws);
   const site = c.site;
   const rep = site.representative;
   const lead = c.inspectors[0];
