@@ -3,6 +3,7 @@
  *
  *   様式第4号   査察結果通知書 … 判定「否」がある場合
  *   様式第4号の2 査察結果通知書 … 判定「否」が無い場合(不備事項なしの文面)
+ *   (通知書は交付用と、上部に決裁欄(係・主任・係長・統括・副所長・署長)を付けた決裁用の2枚)
  *   様式第5号 指導事項       … 判定「否」がある場合のみ
  *   様式第7号 改善計画・結果報告書 … 判定「否」がある場合のみ(関係者が記入する欄は空欄)
  *
@@ -151,15 +152,39 @@ function personLine(p: PersonInfo | undefined): string {
   return p ? [p.org ?? '', p.title, p.name].map((x) => x.trim()).filter(Boolean).join(' ') : '';
 }
 
+/** 決裁欄の項目(左から) */
+export const APPROVAL_ROLES = ['係', '主任', '係長', '統括', '副所長', '署長'];
+
+/** 決裁欄:1行目に項目名、2行目に押印欄(5〜10列目) */
+function addApprovalBox(ws: Worksheet) {
+  APPROVAL_ROLES.forEach((role, i) => {
+    const col = 5 + i;
+    put(ws, 1, col, 1, col, role, { align: 'center', border: true, size: 9 });
+    put(ws, 2, col, 2, col, '', { border: true });
+  });
+  ws.getRow(1).height = 16;
+  ws.getRow(2).height = 46; // 押印できる高さ
+  ws.getRow(3).height = 10;
+}
+
 // ---------------------------------------------------------------------------
 // 様式第4号・第4号の2 査察結果通知書
 // 指導事項がある場合は様式第4号、無い場合は様式第4号の2(本文以外は同じ)
 // ---------------------------------------------------------------------------
 
-export function addNoticeSheet(wb: ExcelJS.Workbook, c: InspectionCase, hasFindings: boolean) {
-  const ws = wb.addWorksheet('査察結果通知書');
+export function addNoticeSheet(
+  wb: ExcelJS.Workbook,
+  c: InspectionCase,
+  hasFindings: boolean,
+  { approval = false }: { approval?: boolean } = {},
+) {
+  const ws = wb.addWorksheet(approval ? '査察結果通知書(決裁用)' : '査察結果通知書');
   setup(ws);
   ws.pageSetup.fitToHeight = 1;
+  // 決裁用は上部に決裁欄(2行+余白1行)を設け、2行目以降を3行下げる
+  const off = approval ? 3 : 0;
+  const R = (row: number) => row + off;
+  if (approval) addApprovalBox(ws);
   const site = c.site;
   const rep = site.representative;
   const lead = c.inspectors[0];
@@ -169,71 +194,71 @@ export function addNoticeSheet(wb: ExcelJS.Workbook, c: InspectionCase, hasFindi
 
   put(ws, 1, 1, 1, 3, hasFindings ? '様式第4号' : '様式第4号の2');
   // 発送番号と日付は同じ文字数にして、左右の端をそろえる
-  put(ws, 2, 7, 2, 10, NUMBER_LINE, { align: 'right' });
-  put(ws, 3, 7, 3, 10, DATE_LINE, { align: 'right' });
+  put(ws, R(2), 7, R(2), 10, NUMBER_LINE, { align: 'right' });
+  put(ws, R(3), 7, R(3), 10, DATE_LINE, { align: 'right' });
 
   // 名宛人(関係者)
-  put(ws, 5, 1, 5, 6, site.address);
-  put(ws, 6, 1, 6, 6, rep?.org ?? '');
-  put(ws, 7, 1, 7, 6, `${[rep?.title ?? '', rep?.name ?? ''].filter(Boolean).join('　')}　　様`);
+  put(ws, R(5), 1, R(5), 6, site.address);
+  put(ws, R(6), 1, R(6), 6, rep?.org ?? '');
+  put(ws, R(7), 1, R(7), 6, `${[rep?.title ?? '', rep?.name ?? ''].filter(Boolean).join('　')}　　様`);
 
   // 発信者(査察員:主担当者又は階級上位者の1名=検査員の1人目)
   // 記入例に合わせ、用紙の中央より右(見出しは6列目、値は7列目から)
-  put(ws, 9, 6, 9, 6, '所　属');
-  put(ws, 9, 7, 9, 10, department);
-  put(ws, 10, 6, 10, 6, '査察員');
-  put(ws, 10, 7, 10, 10, lead ? formatInspector(lead).replace(' ', '　') : '');
+  put(ws, R(9), 6, R(9), 6, '所　属');
+  put(ws, R(9), 7, R(9), 10, department);
+  put(ws, R(10), 6, R(10), 6, '査察員');
+  put(ws, R(10), 7, R(10), 10, lead ? formatInspector(lead).replace(' ', '　') : '');
 
-  put(ws, 12, 1, 12, 10, '査　察　結　果　通　知　書', { align: 'center', bold: true, size: 14 });
-  ws.getRow(12).height = 28;
+  put(ws, R(12), 1, R(12), 10, '査　察　結　果　通　知　書', { align: 'center', bold: true, size: 14 });
+  ws.getRow(R(12)).height = 28;
 
   // 見出しの右に1字あけて続ける(見出しはいずれも3字分なので値の頭がそろう)
   const witness = personLine(site.witness);
-  put(ws, 14, 1, 14, 10, `所在地　${site.address}`);
-  put(ws, 15, 1, 15, 10, `名　称　${site.name}`);
-  put(ws, 16, 1, 16, 10, `立会者　${witness ? `${witness}　様` : ''}`);
+  put(ws, R(14), 1, R(14), 10, `所在地　${site.address}`);
+  put(ws, R(15), 1, R(15), 10, `名　称　${site.name}`);
+  put(ws, R(16), 1, R(16), 10, `立会者　${witness ? `${witness}　様` : ''}`);
 
   // 本文
   const body = hasFindings
     ? `　上記対象物は${date}消防法第４条により立入検査を実施したところ、別紙のとおり火災予防上の不備事項があるので、是正するよう指導します。\n` +
       `　なお、この指導事項については通知書受領後20日以内に別添の改善計画・結果報告書に改善内容を記入し、${station}に提出してください。`
     : `　上記対象物は${date}消防法第４条により立入検査を実施したところ、特に火災予防上の不備事項がなかったので通知します。`;
-  put(ws, 18, 1, 18, 10, body, { valign: 'top', border: true, indent: 1 });
-  height(ws, 18, Math.max(5, linesOf(body, 9.5) + 1));
+  put(ws, R(18), 1, R(18), 10, body, { valign: 'top', border: true, indent: 1 });
+  height(ws, R(18), Math.max(5, linesOf(body, 9.5) + 1));
 
   // 問い合わせ先・受領欄
   // 「(注) お問い合わせ先」は枠の左上、消防署名・TELは枠の中央に配置する(枠は1つ)
-  put(ws, 19, 1, 19, 5, '(注)　お問い合わせ先', { valign: 'top', indent: 1 });
-  put(ws, 20, 1, 21, 5, `${station}\nＴＥＬ　${c.office?.phone ?? ''}`, { align: 'center', valign: 'middle' });
-  box(ws, 19, 1, 21, 5);
-  put(ws, 19, 6, 19, 7, '受領年月日', { align: 'center', border: true });
-  put(ws, 19, 8, 19, 10, '年　　月　　日', { align: 'right', border: true, indent: 1 });
-  put(ws, 20, 6, 21, 7, '受領者氏名', { align: 'center', border: true });
-  put(ws, 20, 8, 21, 10, '', { border: true });
+  put(ws, R(19), 1, R(19), 5, '(注)　お問い合わせ先', { valign: 'top', indent: 1 });
+  put(ws, R(20), 1, R(21), 5, `${station}\nＴＥＬ　${c.office?.phone ?? ''}`, { align: 'center', valign: 'middle' });
+  box(ws, R(19), 1, R(21), 5);
+  put(ws, R(19), 6, R(19), 7, '受領年月日', { align: 'center', border: true });
+  put(ws, R(19), 8, R(19), 10, '年　　月　　日', { align: 'right', border: true, indent: 1 });
+  put(ws, R(20), 6, R(21), 7, '受領者氏名', { align: 'center', border: true });
+  put(ws, R(20), 8, R(21), 10, '', { border: true });
   // 受領欄・お問い合わせ先は記入に必要な高さに固定する(余白の配分対象にしない)
-  ws.getRow(19).height = 22; // 受領年月日
-  ws.getRow(20).height = 21; // 受領者氏名(2行分)
-  ws.getRow(21).height = 21;
+  ws.getRow(R(19)).height = 22; // 受領年月日
+  ws.getRow(R(20)).height = 21; // 受領者氏名(2行分)
+  ws.getRow(R(21)).height = 21;
 
   // 備考
-  put(ws, 22, 1, 24, 1, '備\n考', { align: 'center', valign: 'middle', border: true });
-  put(ws, 22, 2, 24, 10, '', { border: true });
-  [22, 23, 24].forEach((r) => height(ws, r, 1.5));
+  put(ws, R(22), 1, R(24), 1, '備\n考', { align: 'center', valign: 'middle', border: true });
+  put(ws, R(22), 2, R(24), 10, '', { border: true });
+  [22, 23, 24].forEach((r) => height(ws, R(r), 1.5));
 
   // 余白を各ブロックの間と枠内に配分して、用紙全体に配置する(記入例と同じバランス)
-  spreadToPage(ws, 24, [
-    [4, 2], // 日付と名宛人の間
-    [8, 1.5], // 名宛人と所属の間
-    [11, 2.5], // 標題の前
-    [13, 3], // 標題の後(所在地・名称・立会者は本文枠の1行上に寄せる)
-    [14, 0.5],
-    [15, 0.5],
-    [16, 0.5],
+  spreadToPage(ws, R(24), [
+    [R(4), 2], // 日付と名宛人の間
+    [R(8), 1.5], // 名宛人と所属の間
+    [R(11), 2.5], // 標題の前
+    [R(13), 3], // 標題の後(所在地・名称・立会者は本文枠の1行上に寄せる)
+    [R(14), 0.5],
+    [R(15), 0.5],
+    [R(16), 0.5],
     // 17行目(立会者と本文枠の間)は1行ぶんのまま
-    [18, 2], // 本文枠
-    [22, 1], // 備考欄
-    [23, 1],
-    [24, 1],
+    [R(18), 2], // 本文枠
+    [R(22), 1], // 備考欄
+    [R(23), 1],
+    [R(24), 1],
   ]);
 }
 

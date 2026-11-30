@@ -52,6 +52,30 @@ describe('official forms', () => {
     expect(all).not.toContain('別紙');
   });
 
+  it('通知書は交付用と決裁用の2枚で、決裁用だけに決裁欄(係〜署長)があり、内容は同じ', async () => {
+    for (const hasFinding of [false, true]) {
+      let c = createCase(site, [a], meta);
+      if (hasFinding) c = updateEntry(c, entryKey('a', 'EQ-001'), { result: 'nonCompliant' });
+      const wb = await load(c);
+      const names = wb.worksheets.map((w) => w.name);
+      expect(names.slice(0, 2)).toEqual(['査察結果通知書', '査察結果通知書(決裁用)']);
+      const plain = texts(wb.getWorksheet('査察結果通知書')!);
+      const approval = texts(wb.getWorksheet('査察結果通知書(決裁用)')!);
+      for (const role of ['係', '主任', '係長', '統括', '副所長', '署長']) {
+        expect(approval).toContain(role);
+        expect(plain).not.toContain(role);
+      }
+      // 決裁欄以外は同じ内容
+      const roles = ['係', '主任', '係長', '統括', '副所長', '署長'];
+      expect(approval.filter((t) => t && !roles.includes(t))).toEqual(plain.filter(Boolean));
+      // 決裁欄は1行目(5〜10列目)、押印欄は2行目
+      const ws = wb.getWorksheet('査察結果通知書(決裁用)')!;
+      expect(ws.getCell(1, 5).value).toBe('係');
+      expect(ws.getCell(1, 10).value).toBe('署長');
+      expect(ws.getRow(2).height).toBeGreaterThanOrEqual(40);
+    }
+  });
+
   it('fills the notice from the case', async () => {
     const c = updateEntry(createCase(site, [a], meta), entryKey('a', 'EQ-001'), { result: 'nonCompliant' });
     const t = texts((await load(c)).getWorksheet('査察結果通知書')!);
