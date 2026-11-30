@@ -73,9 +73,11 @@ describe('official forms', () => {
       const plainWs = wb.getWorksheet('査察結果通知書')!;
       expect(ws.getCell(2, 2).value).toBe('係');
       // 様式の字体は ＭＳ 明朝
-      expect(ws.getCell(1, 1).font?.name).toBe('ＭＳ 明朝');
-      expect(plainWs.getCell(1, 1).font?.name).toBe('ＭＳ 明朝');
+      expect(ws.getCell(1, 2).font?.name).toBe('ＭＳ 明朝');
+      expect(plainWs.getCell(1, 2).font?.name).toBe('ＭＳ 明朝');
       expect(ws.getCell(2, 7).value).toBe('署長');
+      // 備考欄がある
+      expect(plain).toContain('備\n考');
       expect(ws.getCell(4, 2).isMerged).toBe(true);
       // 押印欄は約1.5cm(日付の行+4行目)、その下に宛名までの余白(5行目)
       const stamp = (ws.getRow(3).height ?? 18) + (ws.getRow(4).height ?? 18);
@@ -181,12 +183,12 @@ describe('official forms', () => {
     expect(t).toContain('防炎物品の使用について');
     // 担当者氏名は査察員(検査員の1人目)
     let signer = '';
-    ws.eachRow((row) => row.getCell(5).value === '担当者氏名' && (signer = String(row.getCell(7).value)));
+    ws.eachRow((row) => row.getCell(7).value === '担当者氏名' && (signer = String(row.getCell(8).value)));
     expect(signer).toBe('消防司令補　消防太郎');
     // 結合セルは各セルが同じ値を返すため、行単位で数える
     let boxes = 0;
-    ws.eachRow((row) => row.getCell(8).value === '□ 改修済み　□ 改修計画' && boxes++);
-    expect(boxes).toBe(5); // 指導事項2件でも最低5枠
+    ws.eachRow((row) => row.getCell(8).value === '□ 改修済　□ 改修計画' && boxes++);
+    expect(boxes).toBe(7); // 指導事項2件でも最低7枠(いま使っている様式と同じ)
   });
 
   it('keeps two spare rows when there are many findings', async () => {
@@ -196,7 +198,7 @@ describe('official forms', () => {
     }
     const ws = (await load(c)).getWorksheet('改善計画・結果報告書')!;
     let boxes = 0;
-    ws.eachRow((row) => row.getCell(8).value === '□ 改修済み　□ 改修計画' && boxes++);
+    ws.eachRow((row) => row.getCell(8).value === '□ 改修済　□ 改修計画' && boxes++);
     expect(boxes).toBe(8); // 6件+予備2行
   });
 });
