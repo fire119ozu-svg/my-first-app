@@ -105,6 +105,28 @@ describe('official forms', () => {
     expect(g.indexOf('棟　：　本館')).toBeLessThan(g.indexOf('棟　：　倉庫棟'));
   });
 
+  it('選んだ指導文を選んだ順に記載し、改行を含む文は行ごとに字下げする(未選択は標準の指導文)', async () => {
+    let c = createCase(site, [a], meta);
+    c = updateEntry(c, entryKey('a', 'EQ-001'), {
+      result: 'nonCompliant',
+      memo: '2階',
+      instructions: ['消火器は、床面から１．５メートル以下の箇所に設けること。', '前段の文。\n（イ）後段の文。', '  '],
+    });
+    c = updateEntry(c, entryKey('a', 'FR-001'), { result: 'nonCompliant', instructions: [] });
+    const f = collectFindings(c);
+    expect(f[0].instructions).toEqual(['消火器は、床面から１．５メートル以下の箇所に設けること。', '前段の文。\n（イ）後段の文。']);
+    expect(f[1].instructions).toEqual([
+      'カーテン・じゅうたん等の防炎対象物品は、防炎性能を有し、かつ、防炎表示が付されたものとすること。',
+    ]);
+    const g = texts((await load(c)).getWorksheet('指導事項')!);
+    const i1 = g.indexOf('　　消火器は、床面から1.5メートル以下の箇所に設けること。');
+    expect(i1).toBeGreaterThan(-1);
+    expect(g[i1 + 1]).toBe('　　前段の文。');
+    expect(g[i1 + 2]).toBe('　　（イ）後段の文。');
+    expect(g[i1 + 3]).toBe('　(２階)');
+    expect(g).not.toContain('　　建物火災に適応する消火器具を消防法令に定める技術上の基準により設置すること。');
+  });
+
   it('writes the improvement plan (様式第7号) with one row per finding plus blanks', async () => {
     let c = createCase(site, [a], meta);
     c = updateEntry(c, entryKey('a', 'FR-001'), { result: 'nonCompliant' });

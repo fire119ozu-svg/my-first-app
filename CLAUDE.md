@@ -21,7 +21,7 @@ Vite + React 19 + TypeScript / vite-plugin-pwa / ExcelJS / pdf.js(pdfjs-dist 6�
 
 ```sh
 npm install
-npm test           # 単体テスト(現在121件、すべて通ること)
+npm test           # 単体テスト(現在127件、すべて通ること)
 npx tsc -p .       # 型チェック
 npm run build      # dist/ を生成(CI と同じ)
 npm run dev        # 開発サーバー
@@ -35,6 +35,7 @@ src/
   data/
     checklistItems.ts       チェック項目マスタ(42項目)。条件は宣言的に記述
     instructions.ts         様式第5号の標準の指導文(項目ごと。高知市消防局の指示文例が基本)
+    instructionExamples.ts  指示文例(例文集の文。分類ごと、項目IDで紐付け)。現場チェック画面で選ぶ
     usageCategories.ts      令別表第一 / ranks.ts 消防吏員の階級 / labels.ts 表示ラベル
   logic/
     extractChecklist.ts     適用条件の評価・項目抽出(棟ごと)
@@ -46,6 +47,7 @@ src/
     caseStore.ts            IndexedDB(DB v3: cases / photos / references)
     migrate.ts              旧形式の案件を読み込み時に変換
     formDefaults.ts         前回の所属・TEL・検査員の記憶(localStorage)
+    customInstructions.ts   自分で追加した指導文(項目ごと、localStorage)
   export/
     buildWorkbook.ts        Excel ブック全体(チェックリスト・指摘事項・階別記録・写真・対象物情報)
     officialForms.ts        様式第4号・第4号の2(通知書)・第5号(指導事項)・第7号(改善計画・結果報告書)
@@ -70,7 +72,9 @@ src/
   消防用水は高層(31m超)かつ延べ25000㎡以上、または設置済みで抽出(敷地面積による基準は入力項目に無い)
 - **標準の指導文**は利用者から受け取った指示文例(項目ごとの例文集)を基本とする。根拠法令は見出し行にあるため文末の括弧書きは省く。
   消防用設備等は設置済みなら「〜は、…適合するよう改修整備すること。」、未設置なら「〜を…設置すること。」、
-  点検報告(NT-005/006)は特定防火対象物なら1年に1回、それ以外は3年に1回(`instructionFor`)。例文集の原本はリポジトリに入れない
+  点検報告(NT-005/006)は特定防火対象物なら1年に1回、それ以外は3年に1回(`instructionFor`)。例文集の原本(PDF・番号)はリポジトリに入れない。
+  現場チェック画面で判定「否」の項目の指導文を、標準・この項目の例文・自分で追加した文・その他の例文から複数選べる(選んだ順に様式第5号へ記載。
+  未選択なら標準)。選んだ文は結果(`CheckEntry.instructions`、本文そのもの)に保存し、自分で追加した文は端末に覚えて次の案件でも選べる
 - **避難口の施錠管理(EV-003)** は誘導灯が設置済みの棟のみ抽出(利用者の指示)
 - **PDF表示機能(約2MB)は初回インストールに含めない**。参考資料を初めて開いたときに取得し、以後オフライン可(runtimeCaching)
 - **様式**は「高知市査察事務処理マニュアル(令和8年4月)」の作成例に準拠。発送番号・通知年月日・受領欄は空欄。査察員=検査員の1人目。指導事項が無い場合は様式第4号の2の通知書のみ(文面は利用者から受け取った様式第4号の2のとおり)

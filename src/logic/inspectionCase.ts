@@ -137,7 +137,11 @@ function hasFieldInput(fields: CheckEntry['fields']): boolean {
 function hasInput(e: CheckEntry | undefined): boolean {
   return (
     !!e &&
-    (e.result !== null || e.memo.trim() !== '' || hasFieldInput(e.fields) || (e.photoIds?.length ?? 0) > 0)
+    (e.result !== null ||
+      e.memo.trim() !== '' ||
+      hasFieldInput(e.fields) ||
+      (e.photoIds?.length ?? 0) > 0 ||
+      (e.instructions?.length ?? 0) > 0)
   );
 }
 
@@ -206,7 +210,7 @@ function splitKey(key: string): { buildingId: string; itemId: string } {
 export function updateEntry(
   c: InspectionCase,
   key: string,
-  patch: Partial<Pick<CheckEntry, 'result' | 'memo' | 'fields' | 'photoIds' | 'photoCaptions'>>,
+  patch: Partial<Pick<CheckEntry, 'result' | 'memo' | 'fields' | 'photoIds' | 'photoCaptions' | 'instructions'>>,
   now = new Date(),
 ): InspectionCase {
   const ts = now.toISOString();

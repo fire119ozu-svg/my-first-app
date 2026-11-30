@@ -8,6 +8,7 @@
  * - v0.4:棟に有効開口部の記録(openingRecords)が無い
  * - v0.5:有効開口部に方角(direction)が無い(場所の「東面」等は方角へ移す)
  * - v0.6:有効開口部の記録・開口部に写真(photoIds・photoCaptions)が無い
+ *   (結果の指導文 instructions は省略可能なため、無い案件はそのまま標準の指導文を使う)
  */
 import type {
   BuildingInfo,

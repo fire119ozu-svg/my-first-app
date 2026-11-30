@@ -39,6 +39,14 @@ export interface Finding {
   bIndex: number;
   item: ChecklistItem;
   memo: string;
+  /** 指導文(選んだ文。未選択なら標準の指導文) */
+  instructions: string[];
+}
+
+/** 選んだ指導文(空・空白のみの文は除く)。1つも無ければ標準の指導文 */
+export function selectedInstructions(selected: string[] | undefined, itemId: string, building: BuildingInfo): string[] {
+  const list = (selected ?? []).map((t) => t.trim()).filter(Boolean);
+  return list.length ? list : [instructionFor(itemId, building)].filter(Boolean);
 }
 
 /** 判定「否」の項目を棟の順・項目の順に通し番号で並べる */
@@ -55,6 +63,7 @@ export function collectFindings(c: InspectionCase): Finding[] {
         bIndex,
         item,
         memo: c.entries[entryKey(building.id, item.id)]?.memo.trim() ?? '',
+        instructions: selectedInstructions(c.entries[entryKey(building.id, item.id)]?.instructions, item.id, building),
       })),
   );
 }
@@ -267,7 +276,8 @@ export function addGuidanceSheet(wb: ExcelJS.Workbook, c: InspectionCase, findin
       blank();
     }
     line(`${toZenkaku(f.no)}　${f.item.title}について(${formatCitation(f.item.legalBasis)})`, 0);
-    line(instructionFor(f.item.id, f.building), 2);
+    // 改行を含む文(例:「下記の方法」に続く(イ)(ロ))は行ごとに字下げする
+    for (const text of f.instructions) for (const para of text.split('\n')) line(para, 2);
     if (f.memo) line(`(${f.memo})`, 1);
     blank();
   }
