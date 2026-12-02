@@ -7,8 +7,9 @@ import { isSpecifiedBuilding } from '../logic/extractChecklist';
 import { asPerFloor, asText, floorLabel, sumPerFloor } from '../logic/floors';
 import { CASE_STATUS_LABELS } from '../logic/inspectionCase';
 import {
-  CHECK_RESULT_LABELS,
+  checkResultLabel,
   type BuildingInfo,
+  type CheckCategory,
   type CheckResult,
   type FloorKey,
   type InspectionCase,
@@ -58,8 +59,8 @@ export function formatFloors(b: BuildingInfo): string {
   return `地上${b.floorsAbove}階` + (b.floorsBelow > 0 ? ` 地下${b.floorsBelow}階` : '');
 }
 
-export function formatResult(r: CheckResult | null | undefined): string {
-  return r ? CHECK_RESULT_LABELS[r] : '未判定';
+export function formatResult(r: CheckResult | null | undefined, category?: CheckCategory): string {
+  return r ? checkResultLabel(r, category) : '未判定';
 }
 
 export function formatLegal(list: LegalBasis[]): string {

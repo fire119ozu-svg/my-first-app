@@ -379,6 +379,12 @@ export const CHECK_RESULT_LABELS: Record<CheckResult, string> = {
   notApplicable: '該当なし',
 };
 
+/** 判定の表示名。消防用設備等の項目は「該当なし」を「任意」と表示する(利用者の指示。保存する値は同じ) */
+export function checkResultLabel(r: CheckResult, category?: CheckCategory): string {
+  if (r === 'notApplicable' && category === 'equipment') return '任意';
+  return CHECK_RESULT_LABELS[r];
+}
+
 export interface CheckEntry {
   /** 棟ID */
   buildingId: string;

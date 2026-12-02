@@ -27,7 +27,7 @@ import { processImage } from '../photos/processImage';
 import { paths } from '../router';
 import { deletePhoto, getCase, saveCase, savePhoto } from '../storage/caseStore';
 import {
-  CHECK_RESULT_LABELS,
+  checkResultLabel,
   type CheckEntry,
   type CheckResult,
   type ChecklistItem,
@@ -456,7 +456,7 @@ const CheckItemCard = memo(function CheckItemCard({
             className={`result-btn ${r}${result === r ? ' on' : ''}`}
             onClick={() => onResult(key, result === r ? null : r)}
           >
-            {CHECK_RESULT_LABELS[r]}
+            {checkResultLabel(r, item.category)}
           </button>
         ))}
       </div>

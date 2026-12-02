@@ -305,7 +305,7 @@ function addChecklistSheet(wb: Workbook, ctx: Ctx, exportedAt: Date) {
       `${item.title}\n(${item.id})`,
       item.checkPoint,
       formatLegal(item.legalBasis),
-      formatResult(result),
+      formatResult(result, item.category),
       record,
       entry?.memo ?? '',
     ];
@@ -665,7 +665,7 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
         .map((x) => {
           const entry = c.entries[x.key];
           return {
-            heading: `${prefix}No.${x.no} ${x.item.title}(${x.item.id}) 判定:${formatResult(entry?.result)}`,
+            heading: `${prefix}No.${x.no} ${x.item.title}(${x.item.id}) 判定:${formatResult(entry?.result, x.item.category)}`,
             headColor: RESULT_STYLE[entry?.result ?? 'pending'].color,
             memo: entry?.memo ?? '',
             photos: itemPhotos(ctx, x.key),
