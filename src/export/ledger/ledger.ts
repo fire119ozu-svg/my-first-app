@@ -7,7 +7,6 @@
  */
 import type ExcelJS from 'exceljs';
 import { CHECKLIST_ITEMS, getChecklistItem } from '../../data/checklistItems';
-import { NOTIFICATION_OPTIONS } from '../../data/labels';
 import { getUsageInfo } from '../../data/usageCategories';
 import { floorKeys } from '../../logic/floors';
 import { evaluateCondition } from '../../logic/extractChecklist';
@@ -15,6 +14,8 @@ import { buildingName, checklistOf, entryKey } from '../../logic/inspectionCase'
 import { judgeRecord } from '../../logic/openings';
 import type {
   BuildingInfo,
+  FacilityType,
+  NotificationType,
   FireEquipmentType,
   FloorKey,
   InspectionCase,
@@ -194,16 +195,47 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
   ws.getCell('AI37').value = total || '';
 }
 
+/** 台帳裏の届出の区分に書く設備の名前(火を使用する設備等の設置届) */
+const FIRE_EQUIPMENT_NAMES: [FacilityType, string][] = [
+  ['furnace', '炉'],
+  ['boiler', 'ボイラー・給湯湯沸設備'],
+  ['kitchen', '厨房設備'],
+  ['heater', '暖房機・ストーブ'],
+  ['substation', '変電設備・発電設備'],
+  ['storageBattery', '蓄電池設備'],
+];
+
+/**
+ * 台帳裏の各種届出事項(利用者の記入例:2026年12月3日)。条例の届出のうち届出済みのもの:
+ * 使用開始届、火を使用する設備等の設置届は設備ごと(区分に設備名)、少量危険物・指定可燃物の貯蔵取扱届。
+ * 防火管理者選任届・消防計画は台帳表の防火管理の欄に書く様式なので、ここには書かない。
+ * 届出年月日・番号・場所はアプリに無いので空欄(棟が複数のときは場所等の欄に棟名)
+ */
+export function backNotificationRows(c: InspectionCase): [string, string][] {
+  const multi = c.buildings.length > 1;
+  return c.buildings.flatMap((b, i) => {
+    const where = multi ? buildingName(b, i) : '';
+    const done = (n: NotificationType) => b.notifications[n] === 'submitted';
+    const rows: string[] = [];
+    if (done('useStartNotice')) rows.push('防火対象物使用開始届');
+    if (done('fireEquipmentNotice')) {
+      const names = FIRE_EQUIPMENT_NAMES.filter(([f]) => b.facilities.includes(f)).map(([, name]) => name);
+      rows.push(...(names.length ? names : ['火を使用する設備等の設置届']));
+    }
+    if (done('smallHazmatNotice')) rows.push('少量危険物貯蔵取扱届');
+    if (done('designatedCombustiblesNotice')) rows.push('指定可燃物貯蔵取扱届');
+    return rows.map((r): [string, string] => [r, where]);
+  });
+}
+
 function addBack(wb: ExcelJS.Workbook, c: InspectionCase) {
   const ws = addLayoutSheet(wb, 'ura', sheetName(wb, '台帳裏'));
-  // 各種届出事項:届出済みのもの(年月日・番号はアプリに無いので空欄)
-  const multi = c.buildings.length > 1;
-  const rows = c.buildings.flatMap((b, i) =>
-    NOTIFICATION_OPTIONS.filter((o) => b.notifications[o.value] === 'submitted').map(
-      (o) => (multi ? `${buildingName(b, i)} ` : '') + o.label,
-    ),
-  );
-  rows.slice(0, 13).forEach((text, i) => putFit(ws, `B${2 + i}`, text, { shrink: true }));
+  backNotificationRows(c)
+    .slice(0, 13)
+    .forEach(([text, where], i) => {
+      putFit(ws, `B${2 + i}`, text, { shrink: true, horizontal: 'center' });
+      putFit(ws, `R${2 + i}`, where, { shrink: true });
+    });
 }
 
 // ---------------------------------------------------------------------------

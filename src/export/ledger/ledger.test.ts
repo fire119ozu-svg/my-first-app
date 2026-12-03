@@ -108,10 +108,14 @@ describe('防火対象物台帳', () => {
     expect(v(ws, 'AB43')).toBeFalsy();
   });
 
-  it('台帳裏に届出済みの届出を書く', async () => {
-    const ws = (await build(makeCase())).getWorksheet('台帳裏')!;
-    expect(v(ws, 'B2')).toBe('防火管理者選任届');
-    expect(v(ws, 'B3')).toBeFalsy();
+  it('台帳裏に届出済みの条例の届出を書く(火を使用する設備等は設備ごと)', async () => {
+    const b = building({
+      facilities: ['substation', 'kitchen'],
+      notifications: { useStartNotice: 'submitted', fireEquipmentNotice: 'submitted', fireManagerAppointment: 'submitted', smallHazmatNotice: 'notSubmitted' },
+    });
+    const ws = (await build(makeCase(b))).getWorksheet('台帳裏')!;
+    expect([v(ws, 'B2'), v(ws, 'B3'), v(ws, 'B4'), v(ws, 'B5')]).toEqual(['防火対象物使用開始届', '厨房設備', '変電設備・発電設備', null]);
+    expect(ws.getCell('B3').alignment.horizontal).toBe('center');
   });
 
   it('棟別に階・床面積・無窓階・用途・設置状況を書く', async () => {
