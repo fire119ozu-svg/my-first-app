@@ -181,15 +181,15 @@ describe('防火対象物台帳', () => {
     expect(marks[1]).toEqual([10, 20]); // 2階の「該」はK列の21行目
     expect(v(ws, 'I25')).toBe('3項ロ');
     // 設置基準及び現状:基準=要、現状=有(未設置は無)を各階に
-    expect([v(ws, 'G36'), v(ws, 'H36'), v(ws, 'S36'), v(ws, 'T36')]).toEqual(['要', '有', '要', '有']);
+    expect([v(ws, 'G36'), v(ws, 'H36'), v(ws, 'S36'), v(ws, 'T36')]).toEqual(['要', null, '要', null]); // 消火器の現状は手書き(能力単位)
+    expect(v(ws, 'U36')).toBe('基:');
     expect([v(ws, 'G42'), v(ws, 'H42')]).toEqual(['要', '有']);
-    expect(v(ws, 'U36')).toBeFalsy();
     // 延べ面積は最後の1枚の計の欄
     expect(v(ws, 'U23')).toBeFalsy();
     const back = wb.getWorksheet('棟別 裏')!;
     expect([v(back, 'G19'), v(back, 'I19')]).toEqual(['7', '8']);
     expect(v(back, 'U23')).toBe(2400);
-    expect([v(back, 'G36'), v(back, 'H36')]).toEqual(['要', '有']);
+    expect([v(back, 'G36'), v(back, 'H36'), v(back, 'U36')]).toEqual(['要', null, null]);
     // 続きの1枚は見出しを書かない(記入例のとおり)
     expect(v(back, 'B5')).toBeFalsy();
     expect(v(back, 'V1')).toBeFalsy();

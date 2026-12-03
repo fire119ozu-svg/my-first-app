@@ -292,6 +292,8 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
         putFit(ws, 'U39', '任(設置階を記入)', { shrink: true, size: 8 });
       }
       for (const [row, label] of labels) putFit(ws, `A${row}`, label, { shrink: true });
+      // 消火器の備考に「基:」(基準の能力単位を手書きする。利用者の指示:2026年12月3日)
+      putFit(ws, 'U36', '基:', { horizontal: 'left' });
     }
 
     const pageFloors = floors.slice(p * FLOOR_COLS.length, (p + 1) * FLOOR_COLS.length);
@@ -313,7 +315,8 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
         const m = floorEquipmentMark(b, eq, f);
         if (!m) continue;
         putFit(ws, `${col}${row}`, m.standard, { horizontal: 'center' });
-        if (m.current) putFit(ws, `${next}${row}`, m.current, { horizontal: 'center' });
+        // 消火器の現状は能力単位を手書きするので空欄(利用者の指示:2026年12月3日)
+        if (m.current && eq !== 'extinguisher') putFit(ws, `${next}${row}`, m.current, { horizontal: 'center' });
       }
     });
     // 延べ面積は最後の1枚の計の欄に
