@@ -135,6 +135,12 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
   const s = c.site;
   putFit(ws, 'F3', s.name, { wrap: true });
   putFit(ws, 'Y3', s.address, { wrap: true });
+  // 敷地面積(「敷地面積」の見出しと「㎡」の間の欄)
+  if (s.siteArea !== undefined) {
+    put(ws, 'AE11', s.siteArea);
+    ws.getCell('AE11').numFmt = Number.isInteger(s.siteArea) ? '#,##0' : '#,##0.00';
+    ws.getCell('AE11').alignment = { ...ws.getCell('AE11').alignment, horizontal: 'right', vertical: 'middle' };
+  }
   const rep = s.representative;
   if (rep) {
     const title = [rep.title, rep.name].map((x) => x.trim()).filter(Boolean).join('　');
@@ -152,13 +158,21 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
     putFit(ws, `C${r}`, buildingName(b, i), { wrap: true });
     put(ws, `P${r}`, num(b.floorsAbove));
     put(ws, `R${r}`, num(b.floorsBelow) || (b.floorsAbove ? 0 : ''));
-    put(ws, `T${r}`, num(b.totalFloorArea));
-    ws.getCell(`T${r}`).numFmt = '#,##0.##';
+    const area = num(b.totalFloorArea);
+    put(ws, `T${r}`, area);
+    ws.getCell(`T${r}`).numFmt = Number.isInteger(area) ? '#,##0' : '#,##0.##';
     ws.getCell(`AB${r}`).value = num(b.capacity) || '';
     // 従業者等・その他(㎡割):すべての階に内訳がある棟のみ(内訳の無い以前のデータが混じると合計が合わないため)
     const parts = capacityPartsTotal(b);
     ws.getCell(`AF${r}`).value = parts ? parts.staff : '';
     if (parts) ws.getCell(`AJ${r}`).value = parts.other;
+    // 欄の中央にそろえる。延べ面積は高さのみ中央で右寄せ(利用者の指示:2026年12月3日)
+    for (const col of ['A', 'C', 'P', 'R', 'AB', 'AF', 'AJ']) {
+      const cell = ws.getCell(`${col}${r}`);
+      cell.alignment = { ...cell.alignment, horizontal: 'center', vertical: 'middle' };
+    }
+    const t = ws.getCell(`T${r}`);
+    t.alignment = { ...t.alignment, horizontal: 'right', vertical: 'middle' };
   });
   // 原本の計算式の結果(0)は消す
   for (let i = c.buildings.length; i < 10; i++) {
@@ -270,7 +284,7 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
   const pages = Math.max(1, Math.ceil(floors.length / FLOOR_COLS.length));
   const [usageNo, usageSub] = splitUsage(b.usage);
   // 設置基準及び現状の行(空き行には、いずれかの階に記号が付く屋外消火栓・ガス漏れ/漏電を記入)
-  const anyFloor = (eq: FireEquipmentType) => floors.some((f) => floorEquipmentMark(b, eq, f));
+  const anyFloor = (eq: FireEquipmentType) => floors.some((f) => floorEquipmentMark(b, eq, f, c.site));
   const rows: [number, FireEquipmentType][] = EQUIPMENT_ROWS.map(([eq, row]) => [row, eq]);
   const labels: [number, string][] = [];
   if (anyFloor('outdoorHydrant')) {
@@ -333,7 +347,7 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
       }
       // 設置基準及び現状:基準=要(設置義務あり)/任(義務なしで設置済み)、現状=有(設置済み。未設置は査察員が記入)
       for (const [row, eq] of rows) {
-        const m = floorEquipmentMark(b, eq, f);
+        const m = floorEquipmentMark(b, eq, f, c.site);
         if (!m) continue;
         putFit(ws, `${col}${row}`, m.standard, { horizontal: 'center' });
         // 消火器の現状は能力単位を手書きするので空欄(利用者の指示:2026年12月3日)

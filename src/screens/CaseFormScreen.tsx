@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BuildingForm } from '../components/BuildingForm';
-import { Field, PersonInput, Section, TextInput } from '../components/controls';
+import { Field, NumberInput, PersonInput, Section, TextInput } from '../components/controls';
 import { Header, HeaderLink } from '../components/Header';
 import { InspectorsInput } from '../components/InspectorsInput';
 import {
@@ -90,6 +90,7 @@ function fromLegacyDraft(raw: string): Draft {
   const site: SiteFormState = {
     name: f.name ?? '',
     address: f.address ?? '',
+    siteArea: '',
     representative: f.representative ?? (f.ownerName ? { title: '', name: f.ownerName } : { title: '', name: '' }),
     witness: f.witness ?? (d.meta?.witness ? { title: '', name: d.meta.witness } : { title: '', name: '' }),
   };
@@ -210,7 +211,11 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
     return { site: validateSiteForm(draft.site), buildings: draft.buildings.map(validateBuildingForm) };
   }, [draft]);
   const itemCount = useMemo(
-    () => (validation?.buildings ?? []).reduce((n, v) => n + (v.building ? extractChecklistItems(v.building).length : 0), 0),
+    () =>
+      (validation?.buildings ?? []).reduce(
+        (n, v) => n + (v.building ? extractChecklistItems(v.building, undefined, validation?.site.site ?? {}).length : 0),
+        0,
+      ),
     [validation],
   );
 
@@ -405,6 +410,15 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
         <Section title="基本情報">
           <TextInput label="名称" required value={draft.site.name} error={siteErrors.name} onChange={(v) => setSite({ name: v })} placeholder="例:○○ビル" />
           <TextInput label="所在地" value={draft.site.address} onChange={(v) => setSite({ address: v })} placeholder="例:高知市本町○丁目" />
+          <NumberInput
+            label="敷地面積"
+            unit="㎡"
+            decimal
+            optional
+            value={draft.site.siteArea}
+            error={siteErrors.siteArea}
+            onChange={(v) => setSite({ siteArea: v })}
+          />
           <PersonInput label="代表者(通知書の名宛人)" titlePlaceholder="例:代表取締役" value={draft.site.representative} onChange={(representative) => setSite({ representative })} />
           <PersonInput label="立会者" titlePlaceholder="例:防火管理者" hint="検査情報の立会者と連動" value={draft.site.witness} onChange={(witness) => setSite({ witness })} />
         </Section>

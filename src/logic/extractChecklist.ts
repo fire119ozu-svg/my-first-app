@@ -6,7 +6,7 @@
  */
 import { CATEGORY_ORDER, CHECKLIST_ITEMS } from '../data/checklistItems';
 import { getUsageInfo } from '../data/usageCategories';
-import { requiredOnFloor } from './floorRequirements';
+import { requiredOnFloor, type SiteContext } from './floorRequirements';
 import { floorKeys } from './floors';
 import type {
   ApplicabilityCondition,
@@ -49,7 +49,7 @@ export function isSpecifiedBuilding(building: BuildingInfo): boolean {
   return effectiveUsages(building).some((u) => getUsageInfo(u).isSpecified);
 }
 
-export function evaluateCondition(cond: ApplicabilityCondition, building: BuildingInfo): boolean {
+export function evaluateCondition(cond: ApplicabilityCondition, building: BuildingInfo, site: SiteContext = {}): boolean {
   switch (cond.type) {
     case 'always':
       return true;
@@ -81,15 +81,15 @@ export function evaluateCondition(cond: ApplicabilityCondition, building: Buildi
       return building.facilities.includes(cond.facility);
     case 'floorRequired': {
       const hasFloorCapacity = Object.values(building.floorCapacities ?? {}).some((v) => v > 0);
-      if (cond.fallback && !hasFloorCapacity) return evaluateCondition(cond.fallback, building);
-      return floorKeys(building).some((f) => requiredOnFloor(building, cond.equipment, f));
+      if (cond.fallback && !hasFloorCapacity) return evaluateCondition(cond.fallback, building, site);
+      return floorKeys(building).some((f) => requiredOnFloor(building, cond.equipment, f, site));
     }
     case 'and':
-      return cond.conditions.every((c) => evaluateCondition(c, building));
+      return cond.conditions.every((c) => evaluateCondition(c, building, site));
     case 'or':
-      return cond.conditions.some((c) => evaluateCondition(c, building));
+      return cond.conditions.some((c) => evaluateCondition(c, building, site));
     case 'not':
-      return !evaluateCondition(cond.condition, building);
+      return !evaluateCondition(cond.condition, building, site);
     default: {
       const unreachable: never = cond;
       throw new Error(`Unknown condition: ${JSON.stringify(unreachable)}`);
@@ -112,8 +112,9 @@ export function sortChecklistItems(items: ChecklistItem[]): ChecklistItem[] {
 export function extractChecklistItems(
   building: BuildingInfo,
   items: ChecklistItem[] = CHECKLIST_ITEMS,
+  site: SiteContext = {},
 ): ChecklistItem[] {
-  return sortChecklistItems(items.filter((item) => evaluateCondition(item.condition, building)));
+  return sortChecklistItems(items.filter((item) => evaluateCondition(item.condition, building, site)));
 }
 
 /** カテゴリごとにグループ化(現場画面・プレビュー表示用) */

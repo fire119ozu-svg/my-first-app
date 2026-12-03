@@ -607,6 +607,7 @@ function addBuildingSheet(wb: Workbook, ctx: Ctx) {
     [
       ['名称', site.name],
       ['所在地', site.address],
+      ['敷地面積(㎡)', site.siteArea ?? ''],
       ['代表者 社名・所属', site.representative?.org ?? ''],
       ['代表者 役職', site.representative?.title ?? ''],
       ['代表者 氏名', site.representative?.name ?? ''],

@@ -119,6 +119,23 @@ describe('設置済みの消防用設備等', () => {
     expect(ids(building({ isHighRise: true, totalFloorArea: 25000, floorsAbove: 12 }))).toContain('EQ-017');
   });
 
+  it('消防用水は敷地面積20000㎡以上で1・2階の床面積の合計が基準以上(構造で15000/10000/5000㎡)', () => {
+    const big = { siteArea: 20000 };
+    const ext = (b: BuildingInfo, site = big) => extractChecklistItems(b, undefined, site).map((i) => i.id);
+    const b = (o: Partial<BuildingInfo> = {}) =>
+      building({ usage: '12イ', totalFloorArea: 9000, floorsAbove: 3, floorAreas: { '1': 3000, '2': 3000, '3': 3000 }, ...o });
+    expect(ext(b())).toContain('EQ-017'); // その他・未選択:5000㎡
+    expect(ext(b(), { siteArea: 19999 })).not.toContain('EQ-017');
+    expect(ext(b({ structure: 'fireResistant' }))).not.toContain('EQ-017'); // 10000㎡
+    expect(ext(b({ structure: 'fireResistant', floorAreas: { '1': 5000, '2': 5000, '3': 1000 } }))).toContain('EQ-017');
+    expect(ext(b({ structure: 'fireResistantFinish', floorAreas: { '1': 7000, '2': 7000, '3': 1000 } }))).not.toContain('EQ-017');
+    // 床面積が未入力:地上2階以下は延べ面積で判定、3階以上は判定しない
+    expect(ext(b({ floorAreas: {}, floorsAbove: 2, totalFloorArea: 6000 }))).toContain('EQ-017');
+    expect(ext(b({ floorAreas: {} }))).not.toContain('EQ-017');
+    // 敷地面積が未入力なら従来どおり
+    expect(ids(b())).not.toContain('EQ-017');
+  });
+
 describe('地階の床面積による判定(各階の床面積を入力した場合)', () => {
   const base = { usage: '15' as const, totalFloorArea: 1500, floorsAbove: 2, floorsBelow: 2, capacity: 30 };
   it('連結散水設備は地階の床面積の合計700㎡以上', () => {

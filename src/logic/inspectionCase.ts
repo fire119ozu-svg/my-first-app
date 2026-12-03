@@ -120,7 +120,7 @@ export function createCase(
     ...(meta.office ? { office: meta.office } : {}),
     site,
     buildings,
-    checklists: buildings.map((b) => ({ buildingId: b.id, itemIds: extractChecklistItems(b).map((i) => i.id) })),
+    checklists: buildings.map((b) => ({ buildingId: b.id, itemIds: extractChecklistItems(b, undefined, site).map((i) => i.id) })),
     entries: {},
     remarks: '',
     createdAt: ts,
@@ -182,7 +182,7 @@ export function updateCaseInfo(
     ]);
   const entries = Object.fromEntries(Object.entries(c.entries).filter(([, e]) => keep.has(e.buildingId)));
   const checklists = buildings.map((b) => {
-    const extracted = extractChecklistItems(b).map((i) => i.id);
+    const extracted = extractChecklistItems(b, undefined, site).map((i) => i.id);
     const kept = checklistOf(c, b.id).filter((id) => !extracted.includes(id) && hasInput(entries[entryKey(b.id, id)]));
     return { buildingId: b.id, itemIds: sortItemIds([...extracted, ...kept]) };
   });

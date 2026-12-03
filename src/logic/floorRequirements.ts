@@ -110,8 +110,33 @@ function evacuationThreshold(usages: UsageCategory[], f: FloorInfo): number | nu
   return list.length ? Math.min(...list) : null;
 }
 
+/** 棟の外(敷地)の情報。設置基準のうち敷地面積で決まるもの(消防用水)に使う */
+export interface SiteContext {
+  /** 敷地面積(㎡。未入力は undefined) */
+  siteArea?: number;
+}
+
+/**
+ * 消防用水:敷地面積20000㎡以上で、1階・2階の床面積の合計が基準以上(令第27条第1項第1号)。
+ * 基準は耐火建築物15000㎡、準耐火建築物10000㎡、その他5000㎡。構造の区分からは耐火か準耐火か分からない場合があるため、
+ * 「耐火構造・内装難燃」のみ15000㎡、「耐火構造/準耐火構造・内装難燃」は10000㎡、未選択・その他は5000㎡(抽出が増える方向)。
+ * 1・2階の床面積が未入力の場合は、地上2階以下なら延べ面積で判定し、3階以上なら判定しない。
+ * 同一敷地内の複数の建築物の合算(同条第2項)は含まない
+ */
+export function largeSiteFireWater(b: BuildingInfo, site: SiteContext = {}): boolean {
+  if (!site.siteArea || site.siteArea < 20000) return false;
+  const a1 = b.floorAreas['1'];
+  const a2 = b.floorAreas['2'];
+  let lower: number | null = null;
+  if (a1 !== undefined || a2 !== undefined) lower = (a1 ?? 0) + (a2 ?? 0);
+  else if (b.floorsAbove <= 2) lower = b.totalFloorArea;
+  if (lower === null) return false;
+  const base = b.structure === 'fireResistantFinish' ? 15000 : b.structure === 'fireResistant' ? 10000 : 5000;
+  return lower >= base;
+}
+
 /** その階に設置義務があるか */
-export function requiredOnFloor(b: BuildingInfo, eq: FireEquipmentType, floor: FloorKey): boolean {
+export function requiredOnFloor(b: BuildingInfo, eq: FireEquipmentType, floor: FloorKey, site: SiteContext = {}): boolean {
   if (!floorApplies(eq, floor)) return false;
   const f = floorInfo(b, floor);
   const all = effectiveUsages(b);
@@ -213,7 +238,8 @@ export function requiredOnFloor(b: BuildingInfo, eq: FireEquipmentType, floor: F
       // 令第29条の2
       return b.floorsAbove >= 11 || (inUsage(all, ['16の2']) && total >= 1000);
     case 'fireWater':
-      return b.isHighRise && total >= 25000;
+      // 令第27条
+      return (b.isHighRise && total >= 25000) || largeSiteFireWater(b, site);
     case 'gasLeakAlarm':
       // 令第21条の2
       return (inUsage(all, ['16の2', '16の3']) && total >= 1000) || (specified && basementTotal >= 1000);
@@ -233,10 +259,11 @@ export function floorEquipmentMark(
   b: BuildingInfo,
   eq: FireEquipmentType,
   floor: FloorKey,
+  site: SiteContext = {},
 ): { standard: '要' | '任'; current: '有' | '' } | null {
   if (!floorApplies(eq, floor)) return null;
   const installed = b.installedEquipment.includes(eq);
-  if (requiredOnFloor(b, eq, floor)) return { standard: '要', current: installed ? '有' : '' };
+  if (requiredOnFloor(b, eq, floor, site)) return { standard: '要', current: installed ? '有' : '' };
   if (installed) return { standard: '任', current: '有' };
   return null;
 }

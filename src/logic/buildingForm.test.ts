@@ -10,6 +10,7 @@ import {
   toBuildingForm,
   validateBuildingForm,
   validateSiteForm,
+  toSiteForm,
   type TenantForm, summarizeFloorArea } from './buildingForm';
 
 describe('parseNumber', () => {
@@ -34,6 +35,15 @@ describe('validateSiteForm', () => {
       witness: { title: ' ', name: '' },
     });
     expect(site).toEqual({ name: '○○ビル', address: '', representative: { title: '代表取締役', name: '高知太郎' }, witness: undefined });
+  });
+
+  it('敷地面積は任意(全角も可)、数値でなければエラー', () => {
+    const base = { ...emptySiteForm(), name: '○○ビル' };
+    expect(validateSiteForm({ ...base, siteArea: '１２００．５' }).site?.siteArea).toBe(1200.5);
+    expect(validateSiteForm(base).site).not.toHaveProperty('siteArea');
+    expect(validateSiteForm({ ...base, siteArea: 'abc' }).errors.siteArea).toBeDefined();
+    expect(toSiteForm({ name: 'a', address: '', siteArea: 800 }).siteArea).toBe('800');
+    expect(toSiteForm({ name: 'a', address: '' }).siteArea).toBe('');
   });
 });
 
