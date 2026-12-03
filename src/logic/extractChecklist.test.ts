@@ -164,3 +164,40 @@ describe('変電設備・発電設備(別々に選ぶ)', () => {
     expect(ids(makeBuilding({ facilities: [] }))).not.toContain('FU-005');
   });
 });
+
+describe('階ごとの判定(階ごとの収容人員・床面積で抽出)', () => {
+  const ids = (b: BuildingInfo) => extractChecklistItems(b).map((i) => i.id);
+  const cap = (floors: number, each: number) =>
+    Object.fromEntries(Array.from({ length: floors }, (_, i) => [String(i + 1), each]));
+
+  it('避難器具:建物全体ではなく階ごとの収容人員で判定する', () => {
+    // 15項 5階建て、各階100人(合計500人)→ どの階も150人未満なので抽出しない
+    const b = makeBuilding({ usage: '15', floorsAbove: 5, capacity: 500, floorCapacities: cap(5, 100) });
+    expect(ids(b)).not.toContain('EQ-007');
+    // 3階が160人 → 抽出
+    expect(ids({ ...b, floorCapacities: { ...cap(5, 100), '3': 160 }, capacity: 560 })).toContain('EQ-007');
+  });
+
+  it('避難器具:避難階(1階)の収容人員は数えない', () => {
+    const b = makeBuilding({ usage: '3ロ', floorsAbove: 3, capacity: 240, floorCapacities: { '1': 200, '2': 20, '3': 20 } });
+    expect(ids(b)).not.toContain('EQ-007');
+    expect(ids({ ...b, floorCapacities: { '1': 200, '2': 60, '3': 20 } })).toContain('EQ-007');
+  });
+
+  it('避難器具:階ごとの収容人員が未入力の案件は棟全体の収容人員で判定する', () => {
+    const b = makeBuilding({ usage: '3ロ', floorsAbove: 3, capacity: 60 });
+    expect(ids(b)).toContain('EQ-007');
+  });
+
+  it('自動火災報知設備:延べ面積が基準未満でも、3階以上の階の床面積が300㎡以上なら抽出', () => {
+    const b = makeBuilding({ usage: '15', floorsAbove: 3, totalFloorArea: 900, floorAreas: { '1': 300, '2': 300, '3': 300 } });
+    expect(ids(b)).toContain('EQ-004');
+    expect(ids({ ...b, totalFloorArea: 870, floorAreas: { '1': 300, '2': 300, '3': 270 } })).not.toContain('EQ-004');
+  });
+
+  it('非常警報設備:地階の収容人員が20人以上なら抽出', () => {
+    const b = makeBuilding({ usage: '15', floorsAbove: 2, floorsBelow: 1, capacity: 45, floorCapacities: { B1: 25, '1': 10, '2': 10 } });
+    expect(ids(b)).toContain('EQ-006');
+    expect(ids({ ...b, floorCapacities: { B1: 15, '1': 15, '2': 15 } })).not.toContain('EQ-006');
+  });
+});

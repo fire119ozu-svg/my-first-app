@@ -37,6 +37,9 @@ const basementArea = (gte: number): ApplicabilityCondition => ({ type: 'basement
 /** いずれかの地階の床面積(同上) */
 const basementFloor = (gte: number): ApplicabilityCondition => ({ type: 'basementFloorArea', gte });
 const has = (equipment: FireEquipmentType): ApplicabilityCondition => ({ type: 'hasEquipment', equipment });
+/** いずれかの階に設置義務がある(階ごとの床面積・収容人員・地階・無窓階・階数で判定。logic/floorRequirements.ts) */
+const onAnyFloor = (equipment: FireEquipmentType, fallback?: ApplicabilityCondition): ApplicabilityCondition =>
+  fallback ? { type: 'floorRequired', equipment, fallback } : { type: 'floorRequired', equipment };
 const facility = (f: FacilityType): ApplicabilityCondition => ({ type: 'hasFacility', facility: f });
 const and = (...conditions: ApplicabilityCondition[]): ApplicabilityCondition => ({ type: 'and', conditions });
 const or = (...conditions: ApplicabilityCondition[]): ApplicabilityCondition => ({ type: 'or', conditions });
@@ -277,6 +280,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
         and(usage(...U2, ...U3, '4', ...U5, ...U6, ...U9, '10', ...U12, '14'), hydrantArea(700)),
         and(usage('11', '15'), hydrantArea(1000)),
         and(usage('16の2'), area(150)),
+        onAnyFloor('indoorHydrant'), // 地階・無窓階・4階以上の階の床面積
       ),
     ),
     severity: 'high',
@@ -298,6 +302,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
         and(usage(...U1, ...U2, ...U3, '5イ', ...U6, '9イ'), area(6000), floorsAbove(2)),
         and(usage('16の2'), area(1000)),
         floorsAbove(11),
+        onAnyFloor('sprinkler'), // 地階・無窓階・4〜10階の階の床面積
       ),
     ),
     severity: 'high',
@@ -337,6 +342,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
         floorsAbove(11),
         singleStaircase,
         basementFloor(300),
+        onAnyFloor('autoFireAlarm'), // 地階・無窓階・3階以上の階の床面積
       ),
     ),
     severity: 'high',
@@ -374,7 +380,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第24条'), law('消防法施行規則', '第25条の2')],
     condition: requiredOrInstalled(
       'emergencyAlarm',
-      or(capacity(50), and(windowless, capacity(20)), floorsAbove(11), floorsBelow(3)),
+      or(capacity(50), and(windowless, capacity(20)), floorsAbove(11), floorsBelow(3), onAnyFloor('emergencyAlarm')),
     ),
     severity: 'medium',
     note: '地上11階以上・地階3以上、または特定用途で収容人員が多いものは放送設備が必要。自動火災報知設備の設置により一部免除あり。',
@@ -388,19 +394,23 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第25条'), law('消防法施行規則', '第26条〜第27条')],
     condition: requiredOrInstalled(
       'evacuationDevice',
-      and(
-        or(floorsAbove(2), floorsBelow(1)),
-        or(
-          and(usage(...U6), capacity(20)),
-          and(usage(...U5), capacity(30)),
-          and(usage(...U1, ...U2, ...U3, '4', '7', '8', ...U9, '10', '11'), capacity(50)),
-          and(usage(...U12, '15'), floorsAbove(3), capacity(150)),
-          singleStaircase,
+      // 階ごとの収容人員で判定(令第25条)。階ごとの収容人員が未入力の案件は棟全体の収容人員で判定する
+      onAnyFloor(
+        'evacuationDevice',
+        and(
+          or(floorsAbove(2), floorsBelow(1)),
+          or(
+            and(usage(...U6), capacity(20)),
+            and(usage(...U5), capacity(30)),
+            and(usage(...U1, ...U2, ...U3, '4', '7', '8', ...U9, '10', '11'), capacity(50)),
+            and(usage(...U12, '15'), floorsAbove(3), capacity(150)),
+            singleStaircase,
+          ),
         ),
       ),
     ),
     severity: 'high',
-    note: '設置義務は階ごとの収容人員で判定する(建物全体の収容人員ではない)。',
+    note: '設置義務は階ごとの収容人員で判定する(建物全体の収容人員ではない)。避難階(1階)と11階以上の階は除く。',
   },
   {
     id: 'EQ-008',

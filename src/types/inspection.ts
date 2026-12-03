@@ -248,6 +248,11 @@ export type ApplicabilityCondition =
   | { type: 'flag'; flag: BuildingFlag }
   | { type: 'hasEquipment'; equipment: FireEquipmentType }
   | { type: 'hasFacility'; facility: FacilityType }
+  /**
+   * いずれかの階に設置義務がある(階ごとの設置基準 `logic/floorRequirements.ts` で判定)。
+   * fallback を指定した場合、階ごとの収容人員が未入力の棟(以前の形式の案件)は fallback で判定する
+   */
+  | { type: 'floorRequired'; equipment: FireEquipmentType; fallback?: ApplicabilityCondition }
   | { type: 'and'; conditions: ApplicabilityCondition[] }
   | { type: 'or'; conditions: ApplicabilityCondition[] }
   | { type: 'not'; condition: ApplicabilityCondition };

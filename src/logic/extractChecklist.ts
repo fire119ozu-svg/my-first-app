@@ -6,6 +6,8 @@
  */
 import { CATEGORY_ORDER, CHECKLIST_ITEMS } from '../data/checklistItems';
 import { getUsageInfo } from '../data/usageCategories';
+import { requiredOnFloor } from './floorRequirements';
+import { floorKeys } from './floors';
 import type {
   ApplicabilityCondition,
   BuildingInfo,
@@ -77,6 +79,11 @@ export function evaluateCondition(cond: ApplicabilityCondition, building: Buildi
       return building.installedEquipment.includes(cond.equipment);
     case 'hasFacility':
       return building.facilities.includes(cond.facility);
+    case 'floorRequired': {
+      const hasFloorCapacity = Object.values(building.floorCapacities ?? {}).some((v) => v > 0);
+      if (cond.fallback && !hasFloorCapacity) return evaluateCondition(cond.fallback, building);
+      return floorKeys(building).some((f) => requiredOnFloor(building, cond.equipment, f));
+    }
     case 'and':
       return cond.conditions.every((c) => evaluateCondition(c, building));
     case 'or':
