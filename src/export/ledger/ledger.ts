@@ -139,6 +139,7 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
   if (s.siteArea !== undefined) {
     put(ws, 'AE11', s.siteArea);
     ws.getCell('AE11').numFmt = Number.isInteger(s.siteArea) ? '#,##0' : '#,##0.00';
+    ws.getCell('AE11').alignment = { ...ws.getCell('AE11').alignment, horizontal: 'right', vertical: 'middle' };
   }
   const rep = s.representative;
   if (rep) {
@@ -157,13 +158,21 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
     putFit(ws, `C${r}`, buildingName(b, i), { wrap: true });
     put(ws, `P${r}`, num(b.floorsAbove));
     put(ws, `R${r}`, num(b.floorsBelow) || (b.floorsAbove ? 0 : ''));
-    put(ws, `T${r}`, num(b.totalFloorArea));
-    ws.getCell(`T${r}`).numFmt = '#,##0.##';
+    const area = num(b.totalFloorArea);
+    put(ws, `T${r}`, area);
+    ws.getCell(`T${r}`).numFmt = Number.isInteger(area) ? '#,##0' : '#,##0.##';
     ws.getCell(`AB${r}`).value = num(b.capacity) || '';
     // 従業者等・その他(㎡割):すべての階に内訳がある棟のみ(内訳の無い以前のデータが混じると合計が合わないため)
     const parts = capacityPartsTotal(b);
     ws.getCell(`AF${r}`).value = parts ? parts.staff : '';
     if (parts) ws.getCell(`AJ${r}`).value = parts.other;
+    // 欄の中央にそろえる。延べ面積は高さのみ中央で右寄せ(利用者の指示:2026年12月3日)
+    for (const col of ['A', 'C', 'P', 'R', 'AB', 'AF', 'AJ']) {
+      const cell = ws.getCell(`${col}${r}`);
+      cell.alignment = { ...cell.alignment, horizontal: 'center', vertical: 'middle' };
+    }
+    const t = ws.getCell(`T${r}`);
+    t.alignment = { ...t.alignment, horizontal: 'right', vertical: 'middle' };
   });
   // 原本の計算式の結果(0)は消す
   for (let i = c.buildings.length; i < 10; i++) {

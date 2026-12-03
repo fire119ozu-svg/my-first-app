@@ -138,6 +138,11 @@ describe('防火対象物台帳', () => {
     expect(v(ws, 'F3')).toBe('尾張ビル');
     expect(v(ws, 'Y3')).toBe('高知市本町1丁目2番3号');
     expect(v(ws, 'AE11')).toBe(1234.5);
+    // 棟別概要表は中央ぞろえ、延べ面積は高さのみ中央で右寄せ
+    expect(ws.getCell('C41').alignment).toMatchObject({ horizontal: 'center', vertical: 'middle' });
+    expect(ws.getCell('AB41').alignment).toMatchObject({ horizontal: 'center', vertical: 'middle' });
+    expect(ws.getCell('T41').alignment).toMatchObject({ horizontal: 'right', vertical: 'middle' });
+    expect(ws.getCell('T41').numFmt).toBe('#,##0');
     expect(ws.getCell('AE11').numFmt).toBe('#,##0.00');
     expect(v(ws, 'G5')).toBe('尾張興産株式会社\n代表取締役　尾張太郎');
     // 選択肢は原本の文字のまま、選んだほう(複数・要否)を丸で囲む
