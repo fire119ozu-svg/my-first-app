@@ -18,7 +18,9 @@ export async function createXlsxFile(c: InspectionCase): Promise<File> {
     loadPhotos(c),
   ]);
   const wb = buildWorkbook(ExcelJS, c, { photos });
-  const buffer = await wb.xlsx.writeBuffer();
+  // 様式の選択肢の丸囲み(図形)を書き足す
+  const { addShapes } = await import('./shapes');
+  const buffer = await addShapes(await wb.xlsx.writeBuffer(), wb);
   return new File([buffer], exportFileName(c), { type: XLSX_MIME });
 }
 

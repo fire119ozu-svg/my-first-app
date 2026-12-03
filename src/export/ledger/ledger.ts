@@ -23,6 +23,7 @@ import type {
   UsageCategory,
 } from '../../types/inspection';
 import { toWareki } from '../officialFormat';
+import { circleText } from '../shapes';
 import { addLayoutSheet, put, putFit } from './layout';
 
 type Worksheet = ExcelJS.Worksheet;
@@ -139,8 +140,9 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
     putFit(ws, 'G5', [rep.org?.trim(), title].filter(Boolean).join('\n'), { wrap: true, size: 9 });
   }
   // 管理権原(いずれかの棟で分かれていれば複数)・統括防火管理の要否
-  put(ws, 'Q13', c.buildings.some((b) => b.hasMultipleOwners) ? '複数' : '単一');
-  put(ws, 'AA13', c.buildings.some((b) => checklistOf(c, b.id).includes('FM-004')) ? '要' : '否');
+  // 選択肢は原本の文字のまま、選んだほうを丸で囲む
+  circleText(ws, 13, 17, 14, 22, c.buildings.some((b) => b.hasMultipleOwners) ? '複数' : '単一');
+  circleText(ws, 13, 27, 14, 30, c.buildings.some((b) => checklistOf(c, b.id).includes('FM-004')) ? '要' : '否');
 
   // 敷地内棟別概要表(10棟まで)
   c.buildings.slice(0, 10).forEach((b, i) => {
@@ -270,7 +272,9 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
     const ws = addLayoutSheet(wb, 'tobetsu', sheetName(wb, perBuilding(c, base, b, index)));
     // 見出し(棟番号・項・用途など)は1枚目のみ。続きの「棟別 裏」は階の欄だけ書く(記入例のとおり)
     if (p === 0) {
-      put(ws, 'M1', `高層建築物（${b.isHighRise ? '該' : '非'}）`);
+      circleText(ws, 1, 13, 2, 18, b.isHighRise ? '該' : '非');
+      // 主要構造部:耐火構造(内装難燃)のときのみ「耐火」を丸で囲む(それ以外の区分は耐火・準耐火が分からない)
+      if (b.structure === 'fireResistantFinish') circleText(ws, 17, 5, 18, 13, '耐火');
       putFit(ws, 'V1', String(index + 1).padStart(3, '0'), { horizontal: 'center' });
       putFit(ws, 'B5', usageNo, { horizontal: 'center', shrink: true });
       putFit(ws, 'D5', usageSub, { horizontal: 'left', shrink: true });
@@ -295,7 +299,8 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
       const next = String.fromCharCode(col.charCodeAt(0) + 1); // 現状の列(G→H、I→J…)
       putFit(ws, `${col}19`, f, { horizontal: 'center', shrink: true });
       const w = windowless(b, f);
-      if (w) put(ws, `${col}21`, w);
+      const ci = ws.getColumn(col).number;
+      if (w) circleText(ws, 21, ci, 22, ci + 1, w);
       const area = b.floorAreas[f];
       if (area) {
         putFit(ws, `${col}23`, area, { horizontal: 'right', shrink: true });

@@ -6,6 +6,8 @@ import type { BuildingInfo, InspectionCase, Tenant } from '../../types/inspectio
 import { floorApplies } from '../../logic/floorRequirements';
 import { addLedgerSheets, needsDisasterManagement, usageText } from './ledger';
 import layoutJson from './ledgerLayout.json';
+import JSZip from 'jszip';
+import { addShapes } from '../shapes';
 
 const site = makeSite({
   name: '尾張ビル',
@@ -44,6 +46,29 @@ async function build(c: InspectionCase) {
 }
 
 const v = (ws: ExcelJS.Worksheet, addr: string) => ws.getCell(addr).value;
+
+/** 丸囲み(図形)を書き足したファイルから、シートの丸の位置([列, 行]・0始まり、左上)を取り出す */
+async function circles(c: InspectionCase, sheet: string): Promise<[number, number][]> {
+  const wb = new ExcelJS.Workbook();
+  addLedgerSheets(wb, c);
+  const buf = await addShapes(await wb.xlsx.writeBuffer(), wb);
+  // Excel で開けること(ExcelJS で読み直せる)
+  await new ExcelJS.Workbook().xlsx.load(buf);
+  const zip = await JSZip.loadAsync(buf);
+  const workbook = await zip.file('xl/workbook.xml')!.async('string');
+  const rid = workbook.match(new RegExp(`<sheet[^>]*name="${sheet}"[^>]*r:id="([^"]*)"`))?.[1];
+  const rels = await zip.file('xl/_rels/workbook.xml.rels')!.async('string');
+  const target = rels.match(new RegExp(`Id="${rid}"[^>]*Target="([^"]*)"`))![1];
+  const file = target.replace(/^\/?(xl\/)?/, '');
+  const sheetRels = await zip.file(`xl/worksheets/_rels/${file.split('/').pop()}.rels`)?.async('string');
+  const drawing = sheetRels?.match(/Target="\.\.\/drawings\/(drawing\d+\.xml)"/)?.[1];
+  if (!drawing) return [];
+  const xml = await zip.file(`xl/drawings/${drawing}`)!.async('string');
+  expect(xml).toContain('prst="ellipse"');
+  return [...xml.matchAll(/<xdr:from><xdr:col>(\d+)<\/xdr:col><xdr:colOff>\d+<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row>/g)].map(
+    (m) => [Number(m[1]), Number(m[2])],
+  );
+}
 
 describe('防火対象物台帳', () => {
   it('台帳表〜テナント台帳を作り、8階以上の棟は棟別 裏へ続ける', async () => {
@@ -100,7 +125,12 @@ describe('防火対象物台帳', () => {
     expect(v(ws, 'F3')).toBe('尾張ビル');
     expect(v(ws, 'Y3')).toBe('高知市本町1丁目2番3号');
     expect(v(ws, 'G5')).toBe('尾張興産株式会社\n代表取締役　尾張太郎');
-    expect(v(ws, 'Q13')).toBe('複数');
+    // 選択肢は原本の文字のまま、選んだほう(複数・要否)を丸で囲む
+    expect(v(ws, 'Q13')).toBe('単一 ・ 複数');
+    const marks = await circles(makeCase(), '台帳表（防火）');
+    expect(marks).toHaveLength(2);
+    expect(marks.every(([, r]) => r === 12 || r === 13)).toBe(true);
+    expect(marks[0][0]).toBeGreaterThanOrEqual(18); // 「複数」は右側(S列以降)
     expect(v(ws, 'C41')).toBe('第1棟');
     expect([v(ws, 'P41'), v(ws, 'R41'), v(ws, 'T41'), v(ws, 'AB41')]).toEqual([8, 1, 2400, 420]);
     expect(v(ws, 'AI37')).toBe(420);
@@ -127,11 +157,16 @@ describe('防火対象物台帳', () => {
     const wb = await build(makeCase(b));
     const ws = wb.getWorksheet('棟別 表')!;
     expect([v(ws, 'B5'), v(ws, 'D5'), v(ws, 'K5'), v(ws, 'V1')]).toEqual(['16', 'イ', '非該当', '001']);
-    expect(v(ws, 'M1')).toBe('高層建築物（非）');
+    expect(v(ws, 'M1')).toBe('高層建築物（該・非）');
     expect(['G', 'I', 'K', 'M', 'O', 'Q', 'S'].map((c) => v(ws, `${c}19`))).toEqual(['B1', '1', '2', '3', '4', '5', '6']);
     expect(v(ws, 'I23')).toBe(300);
-    expect(v(ws, 'K21')).toBe('該'); // 2階:開口部なし → 無窓階
-    expect(v(ws, 'G21')).toBe('該・非'); // 地階は空けたまま
+    // 無窓階は「該・非」のまま丸で囲む:2階(K・L列)は開口部なし → 無窓階で「該」、地階と記録の無い階は丸なし
+    expect(v(ws, 'K21')).toBe('該・非');
+    const marks = await circles(makeCase(b), '棟別 表');
+    expect(marks).toHaveLength(2); // 高層建築物(非)と2階の無窓階(該)
+    expect(marks[0][1]).toBe(0);
+    expect(marks[0][0]).toBeGreaterThanOrEqual(15); // 「非」は右寄り(P列以降)
+    expect(marks[1]).toEqual([10, 20]); // 2階の「該」はK列の21行目
     expect(v(ws, 'I25')).toBe('3項ロ');
     // 設置基準及び現状:基準=要、現状=有(未設置は無)を各階に
     expect([v(ws, 'G36'), v(ws, 'H36'), v(ws, 'S36'), v(ws, 'T36')]).toEqual(['要', '有', '要', '有']);
@@ -146,6 +181,14 @@ describe('防火対象物台帳', () => {
     // 続きの1枚は見出しを書かない(記入例のとおり)
     expect(v(back, 'B5')).toBeFalsy();
     expect(v(back, 'V1')).toBeFalsy();
+  });
+
+  it('主要構造部は耐火構造(内装難燃)のとき「耐火」を丸で囲む', async () => {
+    const b = building({ structure: 'fireResistantFinish', hasWindowlessFloor: false, isHighRise: true });
+    const marks = await circles(makeCase(b), '棟別 表');
+    expect(marks.some(([c, r]) => r === 16 && c >= 4 && c <= 8)).toBe(true); // E〜I列の17行目
+    const none = await circles(makeCase(building({ structure: 'fireResistant' })), '棟別 表');
+    expect(none.some(([, r]) => r === 16)).toBe(false);
   });
 
   it('棟別:未設置の現状は空欄、義務なしで設置済みは「任」、階の決まりがある設備はその階だけ', async () => {
