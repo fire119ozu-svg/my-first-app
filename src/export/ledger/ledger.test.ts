@@ -228,7 +228,9 @@ describe('防火対象物台帳', () => {
     const h1 = wb.getWorksheet('新検査項目・法令(表)')!;
     expect([v(h1, 'F3'), v(h1, 'I3')]).toEqual(['16', 'イ']);
     expect([v(h1, 'Q3'), v(h1, 'Q5'), v(h1, 'Q6')]).toEqual(['R8', 12, 3]);
-    expect(v(h1, 'Q7')).toBe('消防太郎');
+    expect(v(h1, 'Q7')).toBeFalsy(); // 検査担当者は押印するので空欄
+    // 措置命令等(法3・法5・法5の3)の8か所は初期値で○
+    expect([11, 13, 15, 17, 19, 21, 23, 25].map((r) => v(h1, `Q${r}`))).toEqual(Array(8).fill('○'));
     expect(v(h1, 'Q27')).toBe('○');
     expect(v(h1, 'Q29')).toBeFalsy();
     const h2 = wb.getWorksheet('新検査項目・法令(裏)')!;

@@ -329,6 +329,9 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
 // ---------------------------------------------------------------------------
 
 /** 法令(表):行 → 項目ID */
+/** 法令(表)の措置命令等の行(法第3条:11・13、法第5条:15〜21、法第5条の3:23・25) */
+const ORDER_ROWS = [11, 13, 15, 17, 19, 21, 23, 25];
+
 const HOUREI1_ROWS: [number, string][] = [
   [27, 'FM-001'],
   [29, 'FM-002'],
@@ -365,7 +368,6 @@ function putMark(ws: Worksheet, addr: string, m: string) {
 
 function addInspectionSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingInfo, index: number) {
   const date = warekiParts(c.inspectionDate);
-  const inspector = c.inspectors[0]?.name.trim() ?? '';
 
   // 法令(表)
   const h1 = addLayoutSheet(wb, 'hourei1', sheetName(wb, perBuilding(c, '新検査項目・法令(表)', b, index)));
@@ -379,7 +381,9 @@ function addInspectionSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: Buildin
     putFit(h1, 'Q5', date[1], { horizontal: 'center' });
     putFit(h1, 'Q6', date[2], { horizontal: 'center' });
   }
-  putFit(h1, 'Q7', inspector, { wrap: true, size: 8, horizontal: 'center' });
+  // 検査担当者氏名(Q7)は押印するので空欄(利用者の指示:2026年12月3日)
+  // 措置命令等(法第3条・第5条・第5条の3)の8か所は、チェック項目に無いため初期値で○(利用者の指示:2026年12月3日)
+  for (const row of ORDER_ROWS) putMark(h1, `Q${row}`, '○');
   for (const [row, id] of HOUREI1_ROWS) putMark(h1, `Q${row}`, mark(c, b, id));
 
   // 法令(裏)
