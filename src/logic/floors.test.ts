@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addToValue, floorKeys, floorLabel, sumPerFloor } from './floors';
+import { addToValue, clearFloorCounts, floorKeys, floorLabel, incrementCountKey, incrementCountsKey, sumPerFloor } from './floors';
 
 describe('floors', () => {
   it('lists basement (deepest first) then above-ground floors', () => {
@@ -27,5 +27,13 @@ describe('addToValue(消火器の型ボタン)', () => {
     expect(addToValue('12', 3)).toBe('15');
     expect(addToValue('１２', 1)).toBe('13');
     expect(addToValue('1.5', 2)).toBe('3.5');
+  });
+});
+
+describe('加算ボタンの押した回数', () => {
+  it('階ごと・ボタンごとに保存し、その階だけ消せる', () => {
+    expect(incrementCountsKey('abilityUnits')).toBe('abilityUnits:counts');
+    const counts = { [incrementCountKey('1', '10型')]: '2', [incrementCountKey('1', '4型')]: '1', [incrementCountKey('2', '6型')]: '1' };
+    expect(clearFloorCounts(counts, '1')).toEqual({ '2|6型': '1' });
   });
 });

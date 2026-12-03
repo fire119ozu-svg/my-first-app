@@ -423,7 +423,7 @@ export interface CheckEntry {
   /** 未判定は null */
   result: CheckResult | null;
   memo: string;
-  /** 追加入力欄の値(ItemFieldDef.key → 値) */
+  /** 追加入力欄の値(ItemFieldDef.key → 値)。加算ボタンの押した回数は "キー:counts"(`incrementCountsKey`) */
   fields?: Record<string, ItemFieldValue>;
   /** 添付写真のID(撮影・追加順)。画像本体は PhotoRecord として別に保存する */
   photoIds?: string[];

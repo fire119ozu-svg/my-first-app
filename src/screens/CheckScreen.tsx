@@ -7,7 +7,17 @@ import { Header, HeaderLink } from '../components/Header';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
 import { instructionFor } from '../data/instructions';
 import { groupByCategory } from '../logic/extractChecklist';
-import { addToValue, asPerFloor, asText, floorKeys, floorLabel, sumPerFloor } from '../logic/floors';
+import {
+  addToValue,
+  asPerFloor,
+  asText,
+  clearFloorCounts,
+  floorKeys,
+  floorLabel,
+  incrementCountKey,
+  incrementCountsKey,
+  sumPerFloor,
+} from '../logic/floors';
 import { getUsageInfo } from '../data/usageCategories';
 import {
   addEntryPhoto,
@@ -465,9 +475,11 @@ const CheckItemCard = memo(function CheckItemCard({
           key={def.key}
           def={def}
           value={entry?.fields?.[def.key]}
+          counts={entry?.fields?.[incrementCountsKey(def.key)]}
           floors={floors}
           readOnly={readOnly}
           onChange={(v) => onField(key, def.key, v)}
+          onCounts={(v) => onField(key, incrementCountsKey(def.key), v)}
         />
       ))}
       <PhotoStrip
@@ -521,11 +533,14 @@ const CheckItemCard = memo(function CheckItemCard({
 function ItemField(props: {
   def: ItemFieldDef;
   value: ItemFieldValue | undefined;
+  /** 加算ボタンを押した回数(perFloorNumber の increments 用) */
+  counts?: ItemFieldValue;
   floors: FloorKey[];
   readOnly: boolean;
   onChange: (v: ItemFieldValue) => void;
+  onCounts: (v: ItemFieldValue) => void;
 }) {
-  const { def, value, floors, readOnly, onChange } = props;
+  const { def, value, counts: rawCounts, floors, readOnly, onChange, onCounts } = props;
   const id = useId();
 
   if (def.kind === 'text') {
@@ -546,6 +561,7 @@ function ItemField(props: {
   }
 
   const perFloor = asPerFloor(value);
+  const counts = asPerFloor(rawCounts);
   const sum = sumPerFloor(value, floors);
   return (
     <fieldset className="item-field">
@@ -565,25 +581,38 @@ function ItemField(props: {
                   value={perFloor[f] ?? ''}
                   disabled={readOnly}
                   aria-label={`${floorLabel(f)}の${def.label}`}
-                  onChange={(e) => onChange({ ...perFloor, [f]: e.target.value })}
+                  onChange={(e) => {
+                    onChange({ ...perFloor, [f]: e.target.value });
+                    // 入力欄を空にしたら、その階のボタンの回数も0に戻す
+                    if (def.increments && e.target.value.trim() === '' && Object.keys(counts).some((k) => k.startsWith(`${f}|`))) {
+                      onCounts(clearFloorCounts(counts, f));
+                    }
+                  }}
                 />
                 <span className="unit">{def.unit}</span>
               </label>
               {def.increments && (
                 <div className="increment-buttons">
-                  {def.increments.map((inc) => (
-                    <button
-                      key={inc.label}
-                      type="button"
-                      className="increment-btn"
-                      disabled={readOnly}
-                      aria-label={`${floorLabel(f)}に${inc.label}を追加(${inc.add}${def.unit})`}
-                      onClick={() => onChange({ ...perFloor, [f]: addToValue(perFloor[f], inc.add) })}
-                    >
-                      {inc.label}
-                      <small>+{inc.add}</small>
-                    </button>
-                  ))}
+                  {def.increments.map((inc) => {
+                    const ck = incrementCountKey(f, inc.label);
+                    const n = Number(counts[ck] ?? 0) || 0;
+                    return (
+                      <button
+                        key={inc.label}
+                        type="button"
+                        className={`increment-btn${n > 0 ? ' pressed' : ''}`}
+                        disabled={readOnly}
+                        aria-label={`${floorLabel(f)}に${inc.label}を追加(${inc.add}${def.unit}、${n}回押した)`}
+                        onClick={() => {
+                          onChange({ ...perFloor, [f]: addToValue(perFloor[f], inc.add) });
+                          onCounts({ ...counts, [ck]: String(n + 1) });
+                        }}
+                      >
+                        {inc.label}
+                        <small>{n}</small>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>

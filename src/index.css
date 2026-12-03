@@ -543,7 +543,9 @@ fieldset.item-field > legend + * { clear: both; }
   padding: 2px 4px;
   white-space: nowrap;
 }
-.increment-btn small { color: var(--color-muted); font-weight: 400; font-size: 0.75rem; }
+.increment-btn small { color: var(--color-muted); font-weight: 400; font-size: 0.85rem; }
+.increment-btn.pressed { border-color: var(--color-ok); }
+.increment-btn.pressed small { color: var(--color-ok); font-weight: 700; }
 .increment-btn:active:not(:disabled) { background: #f2f2f7; }
 .increment-btn:disabled { opacity: 0.55; }
 .floor-name { font-size: 0.9rem; }
