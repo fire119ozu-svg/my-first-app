@@ -22,6 +22,7 @@ import type {
   Tenant,
   UsageCategory,
 } from '../../types/inspection';
+import { isCompliant } from '../../types/inspection';
 import { toWareki } from '../officialFormat';
 import { circleText } from '../shapes';
 import { addLayoutSheet, put, putFit } from './layout';
@@ -79,14 +80,14 @@ function warekiParts(iso: string): [string, number, number] | null {
 
 /**
  * 立入検査表の記号。
- * 消防用設備等以外:適=○、否=×。
+ * 消防用設備等以外:適=○、否=×。適法未設は適と同じ○。
  * 消防用設備等:適=○、否で未設置=×(未設置又は著しく機能に影響を及ぼす不備)、否で設置済み=△(○・×以外)。
  * 該当なし・任意・未判定・抽出されていない項目は空欄。
  */
 function mark(c: InspectionCase, b: BuildingInfo, itemId: string): string {
   if (!checklistOf(c, b.id).includes(itemId)) return '';
   const result = c.entries[entryKey(b.id, itemId)]?.result;
-  if (result === 'compliant') return '○';
+  if (isCompliant(result)) return '○';
   if (result !== 'nonCompliant') return '';
   const eq = getChecklistItem(itemId)?.equipment;
   if (!eq) return '×';

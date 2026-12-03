@@ -81,6 +81,7 @@ function style(cell: Cell, opts: { bold?: boolean; fill?: string; color?: string
 
 const RESULT_STYLE: Record<CheckResult | 'pending', { fill: string; color?: string }> = {
   compliant: { fill: COLOR.ok, color: COLOR.okText },
+  compliantNotInstalled: { fill: COLOR.ok, color: COLOR.okText },
   nonCompliant: { fill: COLOR.ng, color: COLOR.ngText },
   notApplicable: { fill: COLOR.na },
   pending: { fill: COLOR.pending },

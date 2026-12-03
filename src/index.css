@@ -443,10 +443,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
   touch-action: manipulation; /* ダブルタップズームを防ぎ反応を速くする */
 }
 .result-btn.compliant { color: var(--color-ok); }
+.result-btn.compliantNotInstalled { color: var(--color-ok); font-size: 0.95rem; }
 .result-btn.nonCompliant { color: var(--color-ng); }
 .result-btn.notApplicable { color: var(--color-muted); font-size: 0.95rem; }
 .result-btn.on { color: #fff; }
 .result-btn.compliant.on { border-color: var(--color-ok); background: var(--color-ok); }
+.result-btn.compliantNotInstalled.on { border-color: var(--color-ok); background: var(--color-ok); }
 .result-btn.nonCompliant.on { border-color: var(--color-ng); background: var(--color-ng); }
 .result-btn.notApplicable.on { border-color: #8e8e93; background: #8e8e93; }
 .result-btn:disabled { opacity: 0.55; }

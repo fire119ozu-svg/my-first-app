@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
-import { checklistOf, createCase, entryKey, updateEntry } from '../../logic/inspectionCase';
+import { caseProgress, checklistOf, createCase, entryKey, updateEntry } from '../../logic/inspectionCase';
 import { makeBuilding, makeSite } from '../../test/fixtures';
 import type { BuildingInfo, InspectionCase, Tenant } from '../../types/inspection';
 import { floorApplies } from '../../logic/floorRequirements';
@@ -235,6 +235,16 @@ describe('防火対象物台帳', () => {
     expect(v(h2, 'Q11')).toBe('×');
     expect(v(h2, 'Q15')).toBe('○');
     expect(v(h2, 'Q25')).toBe('△');
+  });
+
+  it('立入検査表:適法未設は適と同じ○', async () => {
+    const b = building({ installedEquipment: [] });
+    let c = makeCase(b);
+    expect(checklistOf(c, 'b1')).toContain('EQ-005');
+    c = updateEntry(c, entryKey('b1', 'EQ-005'), { result: 'compliantNotInstalled' });
+    const wb = await build(c);
+    expect(v(wb.getWorksheet('新検査項目・法令(裏)')!, 'Q29')).toBe('○');
+    expect(caseProgress(c)).toMatchObject({ done: 1, compliant: 1 });
   });
 
   it('テナント台帳は1枚15件、超えたら2枚目へ', async () => {

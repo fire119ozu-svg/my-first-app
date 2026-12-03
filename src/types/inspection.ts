@@ -288,6 +288,8 @@ export interface ChecklistItem {
   note?: string;
   /** 判定・メモ以外に現場で記録する入力欄 */
   fields?: ItemFieldDef[];
+  /** 判定に「任意」の代わりに「適法未設」を使う(火災通報装置。利用者の指示) */
+  legalNonInstallation?: boolean;
 }
 
 /**
@@ -371,14 +373,36 @@ export interface Inspector {
   name: string;
 }
 
-/** 判定:適 / 否 / 該当なし */
-export type CheckResult = 'compliant' | 'nonCompliant' | 'notApplicable';
+/**
+ * 判定:適 / 適法未設 / 否 / 該当なし。
+ * 適法未設(compliantNotInstalled)は、設置しないことが法令上認められている(例:火災通報装置の免除)場合。
+ * 適と同じ扱い(件数は適に数え、台帳の記号は○)。`ChecklistItem.legalNonInstallation` の項目でのみ選べる
+ */
+export type CheckResult = 'compliant' | 'compliantNotInstalled' | 'nonCompliant' | 'notApplicable';
 
 export const CHECK_RESULT_LABELS: Record<CheckResult, string> = {
   compliant: '適',
+  compliantNotInstalled: '適法未設',
   nonCompliant: '否',
   notApplicable: '該当なし',
 };
+
+/** 適として扱う判定か(適・適法未設) */
+export function isCompliant(r: CheckResult | null | undefined): boolean {
+  return r === 'compliant' || r === 'compliantNotInstalled';
+}
+
+/**
+ * 項目の判定ボタン(並び順)。適法未設の項目は「任意(該当なし)」の代わりに適と否の間へ「適法未設」を置く。
+ * current(保存済みの判定)がボタンに無い場合(以前の形式の値)は末尾に加え、選び直せるようにする
+ */
+export function resultOptions(item: Pick<ChecklistItem, 'legalNonInstallation'>, current?: CheckResult | null): CheckResult[] {
+  const list: CheckResult[] = item.legalNonInstallation
+    ? ['compliant', 'compliantNotInstalled', 'nonCompliant']
+    : ['compliant', 'nonCompliant', 'notApplicable'];
+  if (current && !list.includes(current)) list.push(current);
+  return list;
+}
 
 /** 判定の表示名。消防用設備等の項目は「該当なし」を「任意」と表示する(利用者の指示。保存する値は同じ) */
 export function checkResultLabel(r: CheckResult, category?: CheckCategory): string {

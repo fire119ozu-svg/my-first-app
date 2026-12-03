@@ -294,7 +294,8 @@ export function caseProgress(c: InspectionCase, keys: string[] = allEntryKeys(c)
     const r: CheckResult | null | undefined = c.entries[k]?.result;
     if (!r) continue;
     p.done++;
-    p[r]++;
+    // 適法未設は適に数える
+    p[r === 'compliantNotInstalled' ? 'compliant' : r]++;
   }
   return p;
 }

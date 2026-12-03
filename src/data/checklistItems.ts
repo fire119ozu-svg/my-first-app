@@ -338,6 +338,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     category: 'equipment',
     equipment: 'fireDeptNotification',
     title: '消防機関へ通報する火災報知設備',
+    legalNonInstallation: true,
     checkPoint:
       '火災通報装置の電源、通報先・通報内容の設定が適正か。6項イ(1)(2)・6項ロ等は自動火災報知設備と連動しているか。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第23条'), law('消防法施行規則', '第25条')],

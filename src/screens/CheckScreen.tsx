@@ -28,6 +28,7 @@ import { paths } from '../router';
 import { deletePhoto, getCase, saveCase, savePhoto } from '../storage/caseStore';
 import {
   checkResultLabel,
+  resultOptions,
   type CheckEntry,
   type CheckResult,
   type ChecklistItem,
@@ -50,7 +51,6 @@ function photoErrorMessage(e: unknown): string {
 }
 
 const SEVERITY_LABELS: Record<Severity, string> = { high: '重要', medium: '中', low: '軽' };
-const RESULTS: CheckResult[] = ['compliant', 'nonCompliant', 'notApplicable'];
 
 type Filter = 'all' | 'pending' | 'nonCompliant';
 type SaveState = 'saved' | 'saving' | 'error';
@@ -446,7 +446,7 @@ const CheckItemCard = memo(function CheckItemCard({
         {item.note && <p className="note">{item.note}</p>}
       </details>
       <div className="result-buttons" role="radiogroup" aria-label={`${item.title}の判定`}>
-        {RESULTS.map((r) => (
+        {resultOptions(item, result).map((r) => (
           <button
             key={r}
             type="button"
