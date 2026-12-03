@@ -155,15 +155,30 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
     put(ws, `T${r}`, num(b.totalFloorArea));
     ws.getCell(`T${r}`).numFmt = '#,##0.##';
     ws.getCell(`AB${r}`).value = num(b.capacity) || '';
+    // 従業者等・その他(㎡割):すべての階に内訳がある棟のみ(内訳の無い以前のデータが混じると合計が合わないため)
+    const parts = capacityPartsTotal(b);
+    ws.getCell(`AF${r}`).value = parts ? parts.staff : '';
+    if (parts) ws.getCell(`AJ${r}`).value = parts.other;
   });
-  // 原本の計算式の結果(0)は消す(従業者等・その他の内訳はアプリに無い)
-  for (let i = 0; i < 10; i++) {
+  // 原本の計算式の結果(0)は消す
+  for (let i = c.buildings.length; i < 10; i++) {
     const r = 41 + i * 2;
-    if (i >= c.buildings.length) ws.getCell(`AB${r}`).value = '';
+    ws.getCell(`AB${r}`).value = '';
     ws.getCell(`AF${r}`).value = '';
   }
   const total = c.buildings.reduce((sum, b) => sum + (b.capacity || 0), 0);
   ws.getCell('AI37').value = total || '';
+}
+
+/** 棟の収容人員の内訳の合計(収容人員のある階すべてに内訳がある場合のみ) */
+export function capacityPartsTotal(b: BuildingInfo): { staff: number; other: number } | null {
+  const parts = b.floorCapacityParts ?? {};
+  const floors = Object.entries(b.floorCapacities).filter(([, v]) => v > 0).map(([f]) => f);
+  if (!floors.length || floors.some((f) => !parts[f])) return null;
+  return floors.reduce(
+    (s, f) => ({ staff: s.staff + (parts[f].staff ?? 0), other: s.other + (parts[f].other ?? 0) }),
+    { staff: 0, other: 0 },
+  );
 }
 
 /** 台帳裏の届出の区分に書く設備の名前(火を使用する設備等の設置届) */
@@ -292,6 +307,8 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
         putFit(ws, 'U39', '任(設置階を記入)', { shrink: true, size: 8 });
       }
       for (const [row, label] of labels) putFit(ws, `A${row}`, label, { shrink: true });
+      // 消火器の備考に「基:」(基準の能力単位を手書きする。利用者の指示:2026年12月3日)
+      putFit(ws, 'U36', '基:', { horizontal: 'left' });
     }
 
     const pageFloors = floors.slice(p * FLOOR_COLS.length, (p + 1) * FLOOR_COLS.length);
@@ -308,12 +325,19 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
         ws.getCell(`${col}23`).numFmt = '#,##0.00';
       }
       putFit(ws, `${col}25`, floorUsage(b, f), { shrink: true, size: 8, horizontal: 'center' });
+      // 収容人員の内訳(従業者等・その他(㎡割))。内訳を入力した階のみ
+      const parts = b.floorCapacityParts?.[f];
+      if (parts) {
+        putFit(ws, `${col}29`, parts.staff ?? 0, { horizontal: 'center', shrink: true });
+        putFit(ws, `${col}31`, parts.other ?? 0, { horizontal: 'center', shrink: true });
+      }
       // 設置基準及び現状:基準=要(設置義務あり)/任(義務なしで設置済み)、現状=有(設置済み。未設置は査察員が記入)
       for (const [row, eq] of rows) {
         const m = floorEquipmentMark(b, eq, f);
         if (!m) continue;
         putFit(ws, `${col}${row}`, m.standard, { horizontal: 'center' });
-        if (m.current) putFit(ws, `${next}${row}`, m.current, { horizontal: 'center' });
+        // 消火器の現状は能力単位を手書きするので空欄(利用者の指示:2026年12月3日)
+        if (m.current && eq !== 'extinguisher') putFit(ws, `${next}${row}`, m.current, { horizontal: 'center' });
       }
     });
     // 延べ面積は最後の1枚の計の欄に
@@ -457,7 +481,13 @@ function addTenantSheets(wb: ExcelJS.Workbook, c: InspectionCase) {
         putFit(ws, `E${r}`, t.area, { horizontal: 'right' });
         ws.getCell(`E${r}`).numFmt = '#,##0.##"㎡"';
       }
-      const notes = [bName, t.capacity ? `収容人員 ${t.capacity}人` : ''].filter(Boolean).join('\n');
+      // 収容人員の内訳は従業員等(上段)・その他(㎡割)(下段)の欄へ。内訳の無い以前のデータは備考に合計
+      const hasParts = t.staff !== undefined || t.other !== undefined;
+      if (hasParts) {
+        putFit(ws, `F${r}`, t.staff ?? 0, { horizontal: 'center' });
+        putFit(ws, `F${r + 1}`, t.other ?? 0, { horizontal: 'center' });
+      }
+      const notes = [bName, !hasParts && t.capacity ? `収容人員 ${t.capacity}人` : ''].filter(Boolean).join('\n');
       putFit(ws, `I${r}`, notes, { wrap: true, size: 8 });
     });
   }

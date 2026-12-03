@@ -151,11 +151,13 @@ export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
         ) : (
           <FloorCapacityInput
             floors={floors}
-            values={form.floorCapacities}
+            staff={form.floorStaff}
+            other={form.floorOther}
+            legacy={form.floorCapacities}
             errors={errors}
             summary={summary}
             fallback={form.capacityFallback}
-            onChange={(v) => set('floorCapacities', v)}
+            onChange={(v) => onChange({ ...form, floorStaff: v.staff, floorOther: v.other })}
           />
         )}
       </Section>

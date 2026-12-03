@@ -1,11 +1,11 @@
 /**
- * 収容人員の入力。
+ * 収容人員の入力(従業者等・その他(㎡割)に分けて入力し、その和を収容人員とする)。
  * - FloorCapacityInput:階ごとに入力し合計を表示
  * - TenantsInput:16項のテナントごとに名称・用途・階・床面積・収容人員を入力し、階ごとに自動で合計
  */
 import { useId } from 'react';
 import { USAGE_CATEGORIES } from '../data/usageCategories';
-import { emptyTenant, type CapacitySummary, type FormErrors, type TenantForm } from '../logic/buildingForm';
+import { emptyTenant, readCapacity, type CapacitySummary, type FormErrors, type TenantForm } from '../logic/buildingForm';
 import { floorLabel } from '../logic/floors';
 import type { FloorKey, UsageCategory } from '../types/inspection';
 
@@ -34,41 +34,75 @@ function FallbackNotice({ fallback }: { fallback: number | null }) {
   );
 }
 
+/** 内訳の無い以前のデータの合計(内訳を入力すると置き換わる) */
+function LegacyHint({ legacy, staff, other }: { legacy: string; staff: string; other: string }) {
+  if (!legacy.trim() || staff.trim() || other.trim()) return null;
+  return <p className="capacity-legacy">以前の入力:合計 {legacy}人(内訳を入力すると置き換わります)</p>;
+}
+
+/** 内訳の和の表示 */
+function PartsTotal({ staff, other, legacy }: { staff: string; other: string; legacy: string }) {
+  const r = readCapacity(staff, other, legacy);
+  return <span className="cap-sum">{r.invalid || r.total === null ? '―' : `${r.total}人`}</span>;
+}
+
 export function FloorCapacityInput(props: {
   floors: FloorKey[];
-  values: Record<FloorKey, string>;
+  staff: Record<FloorKey, string>;
+  other: Record<FloorKey, string>;
+  /** 内訳の無い以前のデータの合計 */
+  legacy: Record<FloorKey, string>;
   errors: FormErrors;
   summary: CapacitySummary;
   fallback: number | null;
-  onChange: (v: Record<FloorKey, string>) => void;
+  onChange: (v: { staff: Record<FloorKey, string>; other: Record<FloorKey, string> }) => void;
 }) {
-  const { floors, values, errors, summary, fallback, onChange } = props;
+  const { floors, staff, other, legacy, errors, summary, fallback, onChange } = props;
   return (
     <fieldset className={`field capacity-field${errors.capacity ? ' has-error' : ''}`}>
       <legend className="field-label">
         収容人員(階ごと)<span className="required">必須</span>
       </legend>
-      <p className="field-hint">令第1条の3により算定した人数</p>
+      <p className="field-hint">令第1条の3により算定した人数。従業者等とその他(床面積による算定=㎡割、客席など)に分けて入力すると合計します(片方だけでも可)。</p>
       <FallbackNotice fallback={fallback} />
       {floors.length === 0 ? (
         <p className="muted small">地上階数・地下階数を入力すると、階ごとの入力欄が表示されます。</p>
       ) : (
-        <div className="floor-grid">
+        <div className="cap-grid">
+          <div className="cap-row cap-head" aria-hidden="true">
+            <span />
+            <span>従業者等</span>
+            <span>その他(㎡割)</span>
+            <span>計</span>
+          </div>
           {floors.map((f) => {
             const err = errors[`floor:${f}`];
+            const s = staff[f] ?? '';
+            const o = other[f] ?? '';
             return (
-              <label key={f} className={`floor-row${err ? ' has-error' : ''}`}>
-                <span className="floor-name">{floorLabel(f)}</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  className="item-field-input num"
-                  aria-label={`${floorLabel(f)}の収容人員`}
-                  value={values[f] ?? ''}
-                  onChange={(e) => onChange({ ...values, [f]: e.target.value })}
-                />
-                <span className="unit">人</span>
-              </label>
+              <div key={f} className={`cap-item${err ? ' has-error' : ''}`}>
+                <div className="cap-row">
+                  <span className="floor-name">{floorLabel(f)}</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    className="item-field-input num"
+                    aria-label={`${floorLabel(f)}の従業者等`}
+                    value={s}
+                    onChange={(e) => onChange({ staff: { ...staff, [f]: e.target.value }, other })}
+                  />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    className="item-field-input num"
+                    aria-label={`${floorLabel(f)}のその他(㎡割)`}
+                    value={o}
+                    onChange={(e) => onChange({ staff, other: { ...other, [f]: e.target.value } })}
+                  />
+                  <PartsTotal staff={s} other={o} legacy={legacy[f] ?? ''} />
+                </div>
+                <LegacyHint legacy={legacy[f] ?? ''} staff={s} other={o} />
+              </div>
             );
           })}
         </div>
@@ -170,23 +204,44 @@ function TenantCard(props: {
           </div>
         </div>
         <div className={err('capacity') ? 'has-error' : ''}>
-          <label className="sub-label" htmlFor={`${id}-cap`}>
-            収容人員
+          <label className="sub-label" htmlFor={`${id}-staff`}>
+            従業者等
           </label>
           <div className="input-unit">
             <input
-              id={`${id}-cap`}
+              id={`${id}-staff`}
               type="text"
               inputMode="numeric"
               className="num"
-              aria-label={`${label}の収容人員`}
-              value={t.capacity}
-              onChange={(e) => onChange({ ...t, capacity: e.target.value })}
+              aria-label={`${label}の従業者等`}
+              value={t.staff}
+              onChange={(e) => onChange({ ...t, staff: e.target.value })}
+            />
+            <span className="unit">人</span>
+          </div>
+        </div>
+        <div className={err('capacity') ? 'has-error' : ''}>
+          <label className="sub-label" htmlFor={`${id}-other`}>
+            その他(㎡割)
+          </label>
+          <div className="input-unit">
+            <input
+              id={`${id}-other`}
+              type="text"
+              inputMode="numeric"
+              className="num"
+              aria-label={`${label}のその他(㎡割)`}
+              value={t.other}
+              onChange={(e) => onChange({ ...t, other: e.target.value })}
             />
             <span className="unit">人</span>
           </div>
         </div>
       </div>
+      <p className="tenant-cap-total">
+        収容人員 <PartsTotal staff={t.staff} other={t.other} legacy={t.capacity} />
+      </p>
+      <LegacyHint legacy={t.capacity} staff={t.staff} other={t.other} />
       {['usage', 'floor', 'area', 'capacity'].map(
         (k) =>
           err(k) && (

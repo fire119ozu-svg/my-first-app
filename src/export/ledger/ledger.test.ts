@@ -181,15 +181,15 @@ describe('防火対象物台帳', () => {
     expect(marks[1]).toEqual([10, 20]); // 2階の「該」はK列の21行目
     expect(v(ws, 'I25')).toBe('3項ロ');
     // 設置基準及び現状:基準=要、現状=有(未設置は無)を各階に
-    expect([v(ws, 'G36'), v(ws, 'H36'), v(ws, 'S36'), v(ws, 'T36')]).toEqual(['要', '有', '要', '有']);
+    expect([v(ws, 'G36'), v(ws, 'H36'), v(ws, 'S36'), v(ws, 'T36')]).toEqual(['要', null, '要', null]); // 消火器の現状は手書き(能力単位)
+    expect(v(ws, 'U36')).toBe('基:');
     expect([v(ws, 'G42'), v(ws, 'H42')]).toEqual(['要', '有']);
-    expect(v(ws, 'U36')).toBeFalsy();
     // 延べ面積は最後の1枚の計の欄
     expect(v(ws, 'U23')).toBeFalsy();
     const back = wb.getWorksheet('棟別 裏')!;
     expect([v(back, 'G19'), v(back, 'I19')]).toEqual(['7', '8']);
     expect(v(back, 'U23')).toBe(2400);
-    expect([v(back, 'G36'), v(back, 'H36')]).toEqual(['要', '有']);
+    expect([v(back, 'G36'), v(back, 'H36'), v(back, 'U36')]).toEqual(['要', null, null]);
     // 続きの1枚は見出しを書かない(記入例のとおり)
     expect(v(back, 'B5')).toBeFalsy();
     expect(v(back, 'V1')).toBeFalsy();
@@ -267,6 +267,31 @@ describe('防火対象物台帳', () => {
     expect(v(h1, 'C5')).toBe('尾張ビル');
     expect(v(h1, 'Q27')).toBe('○');
     expect(v(wb.getWorksheet('新検査項目・法令(裏)')!, 'Q15')).toBe('△'); // 倉庫棟の消火器(設置済み)が否
+  });
+
+  it('収容人員の内訳(従業者等・その他(㎡割))を台帳表・棟別・テナント台帳に書く', async () => {
+    const b = building({
+      usage: '15', subUsages: [], floorsAbove: 2, floorsBelow: 0, capacity: 45,
+      floorCapacities: { '1': 40, '2': 5 },
+      floorCapacityParts: { '1': { staff: 10, other: 30 }, '2': { staff: 5 } },
+      tenants: [],
+    });
+    const wb = await build(makeCase(b));
+    const front = wb.getWorksheet('台帳表（防火）')!;
+    expect([v(front, 'AB41'), v(front, 'AF41'), v(front, 'AJ41')]).toEqual([45, 15, 30]);
+    const tb = wb.getWorksheet('棟別 表')!;
+    expect([v(tb, 'G29'), v(tb, 'G31'), v(tb, 'I29'), v(tb, 'I31')]).toEqual([10, 30, 5, 0]);
+
+    // 16項のテナント:内訳は従業員等(上段)・その他(下段)、内訳の無い以前のデータは備考に合計
+    const t16 = building({
+      tenants: [
+        { id: 'x', name: '喫茶', usage: '3ロ', floor: '1', capacity: 45, staff: 5, other: 40 },
+        { id: 'y', name: '事務所', usage: '15', floor: '2', capacity: 20 },
+      ],
+    });
+    const tw = (await build(makeCase(t16))).getWorksheet('テナント台帳')!;
+    expect([v(tw, 'F5'), v(tw, 'F6'), v(tw, 'I5')]).toEqual([5, 40, null]);
+    expect([v(tw, 'F7'), v(tw, 'I7')]).toEqual([null, '収容人員 20人']);
   });
 
   it('テナント台帳は1枚15件、超えたら2枚目へ', async () => {

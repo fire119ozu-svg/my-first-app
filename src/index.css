@@ -1013,6 +1013,15 @@ fieldset.item-field > legend + * { clear: both; }
 }
 .tenant-head { display: flex; gap: 8px; margin-bottom: 6px; }
 .tenant-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+.tenant-cap-total { margin: 6px 0 0; text-align: right; color: var(--color-muted); font-size: 0.9rem; }
+.tenant-cap-total .cap-sum { color: var(--color-text); font-weight: 700; margin-left: 4px; }
+.cap-grid { display: grid; gap: 6px; }
+.cap-row { display: grid; grid-template-columns: 4.6em 1fr 1fr 3.4em; align-items: center; gap: 6px; }
+.cap-row .item-field-input { min-width: 0; }
+.cap-head { font-size: 0.75rem; color: var(--color-muted); text-align: center; }
+.cap-sum { text-align: right; font-weight: 600; white-space: nowrap; }
+.capacity-legacy { margin: 2px 0 0 calc(4.6em + 6px); font-size: 0.8rem; color: var(--color-muted); }
+.cap-item.has-error .item-field-input { border-color: var(--color-ng); }
 .tenant-grid > div { min-width: 0; }
 .tenant-card input[type='text'],
 .tenant-card select {

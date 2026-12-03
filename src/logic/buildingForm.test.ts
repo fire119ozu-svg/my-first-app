@@ -120,7 +120,7 @@ describe('validateBuildingForm', () => {
     });
 
     it('summarizes capacity for the form', () => {
-      expect(summarizeCapacity(composite)).toEqual({ byFloor: { '1': 40, '2': 30, '3': 25 }, total: 100, unassigned: 5 });
+      expect(summarizeCapacity(composite)).toEqual({ byFloor: { '1': 40, '2': 30, '3': 25 }, partsByFloor: {}, total: 100, unassigned: 5 });
     });
 
     it('requires tenant usage and numeric values', () => {
@@ -244,5 +244,68 @@ describe('validateBuildingForm', () => {
         'floorArea:2': '2階の床面積を数値で入力してください',
       });
     });
+  });
+});
+
+describe('収容人員の内訳(従業者等・その他(㎡割))', () => {
+  const base = {
+    ...emptyBuildingForm('b1'),
+    usage: '15' as const,
+    totalFloorArea: '800',
+    floorsAbove: '2',
+    floorsBelow: '0',
+  };
+
+  it('階ごとに従業者等とその他を入力すると、その和を収容人員とし内訳を保存する', () => {
+    const { building, errors } = validateBuildingForm({
+      ...base,
+      floorStaff: { '1': '10', '2': '５' },
+      floorOther: { '1': '30' },
+    });
+    expect(errors).toEqual({});
+    expect(building).toMatchObject({
+      capacity: 45,
+      floorCapacities: { '1': 40, '2': 5 },
+      floorCapacityParts: { '1': { staff: 10, other: 30 }, '2': { staff: 5 } },
+    });
+  });
+
+  it('内訳の無い以前のデータは合計のまま使い、内訳を入力した階は置き換わる', () => {
+    const { building } = validateBuildingForm({ ...base, floorCapacities: { '1': '50', '2': '20' }, floorStaff: { '2': '8' } });
+    expect(building).toMatchObject({ capacity: 58, floorCapacities: { '1': 50, '2': 8 }, floorCapacityParts: { '2': { staff: 8 } } });
+  });
+
+  it('整数でない内訳はエラー', () => {
+    expect(validateBuildingForm({ ...base, floorStaff: { '1': '1.5' } }).errors['floor:1']).toBeDefined();
+  });
+
+  it('保存した内訳を編集画面に戻す(内訳のある階は合計を入れない)', () => {
+    const { building } = validateBuildingForm({ ...base, floorCapacities: { '1': '50' }, floorStaff: { '2': '8' }, floorOther: { '2': '2' } });
+    const form = toBuildingForm(building!);
+    expect(form.floorCapacities).toEqual({ '1': '50' });
+    expect(form.floorStaff).toEqual({ '2': '8' });
+    expect(form.floorOther).toEqual({ '2': '2' });
+  });
+
+  it('16項:テナントの内訳を階ごとに合計する(内訳の無いテナントがいる階は内訳を出さない)', () => {
+    const t = (o: Partial<TenantForm>): TenantForm => ({ ...emptyTenant(), usage: '3ロ', ...o });
+    const { building, errors } = validateBuildingForm({
+      ...base,
+      usage: '16イ',
+      tenants: [
+        t({ id: 'a', floor: '1', staff: '5', other: '40' }),
+        t({ id: 'b', floor: '1', staff: '3' }),
+        t({ id: 'c', floor: '2', capacity: '20' }), // 以前のデータ(合計のみ)
+        t({ id: 'd', floor: '2', staff: '2', other: '6' }),
+      ],
+    });
+    expect(errors).toEqual({});
+    expect(building!.tenants.find((x) => x.id === 'a')).toMatchObject({ capacity: 45, staff: 5, other: 40 });
+    expect(building!.capacity).toBe(76);
+    expect(building!.floorCapacities).toEqual({ '1': 48, '2': 28 });
+    expect(building!.floorCapacityParts).toEqual({ '1': { staff: 8, other: 40 } });
+    const back = toBuildingForm(building!).tenants;
+    expect(back.find((x) => x.id === 'a')).toMatchObject({ staff: '5', other: '40', capacity: '' });
+    expect(back.find((x) => x.id === 'c')).toMatchObject({ staff: '', other: '', capacity: '20' });
   });
 });
