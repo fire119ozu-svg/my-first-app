@@ -200,6 +200,31 @@ describe('official forms', () => {
     let boxes = 0;
     ws.eachRow((row) => row.getCell(8).value === '□ 改修済  □ 改修計画' && boxes++);
     expect(boxes).toBe(7); // 指導事項2件でも最低7枠(いま使っている様式と同じ)
+    // 枠の高さはすべて同じ(指導事項のある枠と空欄の枠で変えない)
+    const heights = new Set<number | undefined>();
+    ws.eachRow((row) => {
+      if (row.getCell(8).value === '□ 改修済  □ 改修計画') {
+        heights.add(row.height);
+        heights.add(ws.getRow(row.number - 1).height);
+      }
+    });
+    expect(heights.size).toBe(1);
+  });
+
+  it('改善計画の指導事項は項目名のみ(棟名は書かない)で、2行に収まる字体の大きさ', async () => {
+    let c = createCase(site, [a, b], meta);
+    c = updateEntry(c, entryKey('b', 'EV-001'), { result: 'nonCompliant' });
+    const ws = (await load(c)).getWorksheet('改善計画・結果報告書')!;
+    let cell: ExcelJS.Cell | undefined;
+    ws.eachRow((row) => {
+      // 結合の下の行も同じ値を返すので、最初の行(結合の左上)を使う
+      if (!cell && row.getCell(2).value === '廊下・階段・避難口の物件存置について') cell = row.getCell(2);
+    });
+    expect(cell).toBeDefined();
+    expect(texts(ws).some((t) => t.includes('倉庫棟'))).toBe(false);
+    // 字体の大きさは書き出す前のブックで確かめる(ExcelJS は読み込み時に 10.5 を 10 に丸める)
+    const direct = buildWorkbook(ExcelJS, c).getWorksheet('改善計画・結果報告書')!;
+    expect(direct.getCell(cell!.address).font.size).toBe(10.5);
   });
 
   it('keeps two spare rows when there are many findings', async () => {

@@ -28,6 +28,9 @@ const LINE = 16;
 /** 通知年月日・発送番号(手書き用の空欄)。同じ文字数にして位置をそろえる */
 const DATE_LINE = '令和　　年　　月　　日';
 const NUMBER_LINE = '防第　　　　　　　　号';
+/** 改善計画・結果報告書の指導事項の字体の大きさ(2行に収まる最大のものを使う) */
+const PLAN_TITLE_SIZES = [10.5, 10, 9.5, 9, 8.5, 8];
+
 /** 改善計画・結果報告書の表の最低行数(枠数) */
 const MIN_PLAN_ROWS = 7;
 const thin = { style: 'thin' as const, color: { argb: 'FF000000' } };
@@ -152,8 +155,6 @@ function height(ws: Worksheet, r: number, lines: number) {
 
 /** 文章の行数(結合幅 cols 列ぶん) */
 const linesOf = (text: string, cols: number) => estimateLines(text, cols * COL_WIDTH * 0.95);
-/** 文章の行数(列 c1〜c2 の幅) */
-const linesIn = (ws: Worksheet, text: string, c1: number, c2: number) => estimateLines(text, spanWidth(ws, c1, c2) * 0.95);
 
 /** 「○○株式会社 代表取締役 ○○○○」 */
 function personLine(p: PersonInfo | undefined): string {
@@ -411,23 +412,29 @@ export function addImprovementSheet(wb: ExcelJS.Workbook, c: InspectionCase, fin
   put(ws, r, 8, r, 10, '改修(計画)日', { align: 'center', border: true });
   h(r, 21);
   r++;
-  const multi = c.buildings.length > 1;
-  const filled = findings.map((f) => ({
-    no: toZenkaku(f.no),
-    title: `${multi ? `${buildingName(f.building, f.bIndex)}\n` : ''}${f.item.title}について`,
-  }));
+  // 指導事項は項目名のみ(棟名は書かない。利用者の指示:2026年12月3日)
+  const filled = findings.map((f) => ({ no: toZenkaku(f.no), title: `${f.item.title}について` }));
   // 予備の空欄を2行設け、指導事項が少なくても最低7行(枠)にする
   const blanks = Math.max(MIN_PLAN_ROWS - filled.length, 2);
   const rows = [...filled, ...Array.from({ length: blanks }, () => ({ no: '', title: '' }))];
+  // 2行で1枠(いま使っている様式の1枠 ≒ 38pt)。指導事項が長い場合は広げ、全部の枠を同じ高さにそろえる(利用者の指示:2026年12月3日)
+  // 指導事項はなるべく2行に収まるよう字体を小さくする(10.5pt から 8pt まで。利用者の指示:2026年12月3日)
+  const titleWidth = spanWidth(ws, 2, 4) * 0.95;
+  const fit = (title: string) => {
+    const size = PLAN_TITLE_SIZES.find((sz) => estimateLines(title, (titleWidth * 10.5) / sz) <= 2) ?? PLAN_TITLE_SIZES.at(-1)!;
+    return { size, lines: estimateLines(title, (titleWidth * 10.5) / size) };
+  };
+  const pt = Math.max(19, ...rows.map((x) => {
+    const f = fit(x.title);
+    return Math.ceil((f.lines * LINE * (f.size / 10.5) + 4) / 2);
+  }));
   for (const x of rows) {
     put(ws, r, 1, r + 1, 1, x.no, { align: 'center', valign: 'top', border: true });
-    put(ws, r, 2, r + 1, 4, x.title, { valign: 'top', border: true });
+    put(ws, r, 2, r + 1, 4, x.title, { valign: 'top', border: true, size: fit(x.title).size });
     put(ws, r, 5, r + 1, 7, '', { border: true });
     put(ws, r, 8, r, 10, '年　　月　　日', { align: 'right', border: true, indent: 1 });
     // ＭＳ 明朝では全角の空白だと列幅に収まらず折り返すため、半角の空白で区切り10ptにする
     put(ws, r + 1, 8, r + 1, 10, '□ 改修済  □ 改修計画', { align: 'center', border: true, size: 10 });
-    // 2行で1枠(いま使っている様式の1枠 ≒ 38pt)。指導事項が長い場合は広げる
-    const pt = Math.max(19, Math.ceil((linesIn(ws, x.title, 2, 4) * LINE + 4) / 2));
     h(r, pt);
     h(r + 1, pt);
     r += 2;
