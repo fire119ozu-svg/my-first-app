@@ -244,6 +244,7 @@ describe('防火対象物台帳', () => {
     const wb = await build(c);
     const h1 = wb.getWorksheet('新検査項目・法令(表)')!;
     expect([v(h1, 'F3'), v(h1, 'I3')]).toEqual(['16', 'イ']);
+    expect(h1.getCell('F3').alignment).toMatchObject({ horizontal: 'center', vertical: 'middle' });
     expect([v(h1, 'Q3'), v(h1, 'Q5'), v(h1, 'Q6')]).toEqual(['R8', 12, 3]);
     expect(v(h1, 'Q7')).toBeFalsy(); // 検査担当者は押印するので空欄
     // 措置命令等(法3・法5・法5の3)の8か所は初期値で○

@@ -422,8 +422,9 @@ function addInspectionSheets(wb: ExcelJS.Workbook, c: InspectionCase) {
   // 法令(表)。項別は1棟目(主たる棟)の用途、名称は敷地の名称
   const h1 = addLayoutSheet(wb, 'hourei1', sheetName(wb, '新検査項目・法令(表)'));
   const [usageNo, usageSub] = splitUsage(all[0]?.usage ?? '');
-  put(h1, 'F3', usageNo);
-  put(h1, 'I3', usageSub);
+  // 項別の数字・枝は欄の中央に(利用者の指示:2026年12月3日)
+  putFit(h1, 'F3', usageNo, { horizontal: 'center' });
+  putFit(h1, 'I3', usageSub, { horizontal: 'center' });
   putFit(h1, 'C5', c.site.name, { shrink: true });
   putFit(h1, 'C7', c.site.address, { shrink: true });
   if (date) {
