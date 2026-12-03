@@ -328,6 +328,9 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
 // 立入検査表(法令・条例。今回の検査を1回目の列に記入)
 // ---------------------------------------------------------------------------
 
+/** 法令(表)の措置命令等の行(法第3条:11・13、法第5条:15〜21、法第5条の3:23・25) */
+const ORDER_ROWS = [11, 13, 15, 17, 19, 21, 23, 25];
+
 /** 法令(表):行 → 項目ID */
 const HOUREI1_ROWS: [number, string][] = [
   [27, 'FM-001'],
@@ -363,51 +366,69 @@ function putMark(ws: Worksheet, addr: string, m: string) {
   putFit(ws, addr, m, { horizontal: 'center', size: 11 });
 }
 
-function addInspectionSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingInfo, index: number) {
-  const date = warekiParts(c.inspectionDate);
-  const inspector = c.inspectors[0]?.name.trim() ?? '';
+/**
+ * 棟をまとめた記号(立入検査表は案件で1つ。利用者の指示:2026年12月3日)。
+ * どれかの棟で違反(×)があれば×、次に△、適(○)の棟があれば○。抽出された棟が無ければ空欄
+ */
+function combinedMark(c: InspectionCase, buildings: BuildingInfo[], itemId: string): string {
+  const marks = buildings.map((b) => mark(c, b, itemId));
+  return ['×', '△', '○'].find((m) => marks.includes(m)) ?? '';
+}
 
-  // 法令(表)
-  const h1 = addLayoutSheet(wb, 'hourei1', sheetName(wb, perBuilding(c, '新検査項目・法令(表)', b, index)));
-  const [usageNo, usageSub] = splitUsage(b.usage);
+function addInspectionSheets(wb: ExcelJS.Workbook, c: InspectionCase) {
+  const date = warekiParts(c.inspectionDate);
+  const all = c.buildings;
+  const mark = (id: string) => combinedMark(c, all, id);
+  const extracted = (id: string) => all.some((b) => checklistOf(c, b.id).includes(id));
+
+  // 法令(表)。項別は1棟目(主たる棟)の用途、名称は敷地の名称
+  const h1 = addLayoutSheet(wb, 'hourei1', sheetName(wb, '新検査項目・法令(表)'));
+  const [usageNo, usageSub] = splitUsage(all[0]?.usage ?? '');
   put(h1, 'F3', usageNo);
   put(h1, 'I3', usageSub);
-  putFit(h1, 'C5', c.buildings.length > 1 ? `${c.site.name} ${buildingName(b, index)}` : c.site.name, { shrink: true });
+  putFit(h1, 'C5', c.site.name, { shrink: true });
   putFit(h1, 'C7', c.site.address, { shrink: true });
   if (date) {
     putFit(h1, 'Q3', date[0], { horizontal: 'center', shrink: true });
     putFit(h1, 'Q5', date[1], { horizontal: 'center' });
     putFit(h1, 'Q6', date[2], { horizontal: 'center' });
   }
-  putFit(h1, 'Q7', inspector, { wrap: true, size: 8, horizontal: 'center' });
-  for (const [row, id] of HOUREI1_ROWS) putMark(h1, `Q${row}`, mark(c, b, id));
+  // 検査担当者氏名(Q7)は押印するので空欄(利用者の指示:2026年12月3日)
+  // 措置命令等(法第3条・第5条・第5条の3)の8か所は、チェック項目に無いため初期値で○(利用者の指示:2026年12月3日)
+  for (const row of ORDER_ROWS) putMark(h1, `Q${row}`, '○');
+  for (const [row, id] of HOUREI1_ROWS) putMark(h1, `Q${row}`, mark(id));
 
   // 法令(裏)
-  const h2 = addLayoutSheet(wb, 'hourei2', sheetName(wb, perBuilding(c, '新検査項目・法令(裏)', b, index)));
-  for (const [row, id] of HOUREI2_ROWS) putMark(h2, `Q${row}`, mark(c, b, id));
+  const h2 = addLayoutSheet(wb, 'hourei2', sheetName(wb, '新検査項目・法令(裏)'));
+  for (const [row, id] of HOUREI2_ROWS) putMark(h2, `Q${row}`, mark(id));
   // 消火設備・警報設備の空き行に、屋外消火栓・特殊消火設備・ガス漏れ/漏電を記入
   const extra: [number, string, string][] = [
     [21, 'EQ-013', '屋外消火栓設備'],
     [23, 'EQ-016', '特殊消火設備'],
   ];
-  const alarmId = ['EQ-014', 'EQ-009'].find((id) => checklistOf(c, b.id).includes(id));
+  const alarmId = ['EQ-014', 'EQ-009'].find(extracted);
   if (alarmId) extra.push([31, alarmId, alarmId === 'EQ-014' ? 'ガス漏れ火災警報設備' : '漏電火災警報器']);
   for (const [row, id, label] of extra) {
-    if (!checklistOf(c, b.id).includes(id)) continue;
+    if (!extracted(id)) continue;
     putFit(h2, `G${row}`, label, { shrink: true });
-    putMark(h2, `Q${row}`, mark(c, b, id));
+    putMark(h2, `Q${row}`, mark(id));
   }
 
   // 条例(表):火を使用する設備等は細目ごとの判定が無いため、検査年のみ記入
-  const j1 = addLayoutSheet(wb, 'jourei1', sheetName(wb, perBuilding(c, '新検査項目・条例(表)', b, index)));
+  const j1 = addLayoutSheet(wb, 'jourei1', sheetName(wb, '新検査項目・条例(表)'));
   if (date) putFit(j1, 'R1', date[0], { horizontal: 'center', shrink: true });
 
   // 条例(裏):少量危険物の届出・客席の避難通路・避難口の施錠
-  const j2 = addLayoutSheet(wb, 'jourei2', sheetName(wb, perBuilding(c, '新検査項目・条例（裏）', b, index)));
-  putMark(j2, 'R13', mark(c, b, 'NT-003'));
-  const seatRow = /^1[イロ]$/.test(b.usage) ? 37 : b.usage === '2イ' || b.usage === '3ロ' ? 39 : b.usage === '4' ? 41 : 0;
-  if (seatRow) putMark(j2, `R${seatRow}`, mark(c, b, 'EV-004'));
-  putMark(j2, 'R47', mark(c, b, 'EV-003'));
+  const j2 = addLayoutSheet(wb, 'jourei2', sheetName(wb, '新検査項目・条例（裏）'));
+  putMark(j2, 'R13', mark('NT-003'));
+  // 客席の避難通路は棟の用途で行が決まる(1項=37、2項イ・3項ロ=39、4項=41)。同じ行の棟をまとめる
+  const seatRow = (b: BuildingInfo) =>
+    /^1[イロ]$/.test(b.usage) ? 37 : b.usage === '2イ' || b.usage === '3ロ' ? 39 : b.usage === '4' ? 41 : 0;
+  for (const row of [37, 39, 41]) {
+    const group = all.filter((b) => seatRow(b) === row);
+    if (group.length) putMark(j2, `R${row}`, combinedMark(c, group, 'EV-004'));
+  }
+  putMark(j2, 'R47', mark('EV-003'));
 }
 
 // ---------------------------------------------------------------------------
@@ -449,6 +470,6 @@ export function addLedgerSheets(wb: ExcelJS.Workbook, c: InspectionCase) {
   addFront(wb, c);
   addBack(wb, c);
   c.buildings.forEach((b, i) => addBuildingSheets(wb, c, b, i));
-  c.buildings.forEach((b, i) => addInspectionSheets(wb, c, b, i));
+  addInspectionSheets(wb, c);
   addTenantSheets(wb, c);
 }

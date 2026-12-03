@@ -228,7 +228,9 @@ describe('防火対象物台帳', () => {
     const h1 = wb.getWorksheet('新検査項目・法令(表)')!;
     expect([v(h1, 'F3'), v(h1, 'I3')]).toEqual(['16', 'イ']);
     expect([v(h1, 'Q3'), v(h1, 'Q5'), v(h1, 'Q6')]).toEqual(['R8', 12, 3]);
-    expect(v(h1, 'Q7')).toBe('消防太郎');
+    expect(v(h1, 'Q7')).toBeFalsy(); // 検査担当者は押印するので空欄
+    // 措置命令等(法3・法5・法5の3)の8か所は初期値で○
+    expect([11, 13, 15, 17, 19, 21, 23, 25].map((r) => v(h1, `Q${r}`))).toEqual(Array(8).fill('○'));
     expect(v(h1, 'Q27')).toBe('○');
     expect(v(h1, 'Q29')).toBeFalsy();
     const h2 = wb.getWorksheet('新検査項目・法令(裏)')!;
@@ -245,6 +247,26 @@ describe('防火対象物台帳', () => {
     const wb = await build(c);
     expect(v(wb.getWorksheet('新検査項目・法令(裏)')!, 'Q29')).toBe('○');
     expect(caseProgress(c)).toMatchObject({ done: 1, compliant: 1 });
+  });
+
+  it('立入検査表は棟が複数でも1つ。どれかの棟で違反があれば×', async () => {
+    const a = building({ id: 'a', label: '本館' });
+    const w = building({ id: 'w', label: '倉庫棟', usage: '14', subUsages: [], tenants: [] });
+    let c = createCase(site, [a, w], { inspectionDate: '2026-12-03', inspectors: [{ rank: '消防司令補', name: '消防太郎' }] });
+    expect(checklistOf(c, 'a')).toContain('EQ-001');
+    expect(checklistOf(c, 'w')).toContain('EQ-001');
+    c = updateEntry(c, entryKey('a', 'FM-001'), { result: 'compliant' });
+    c = updateEntry(c, entryKey('a', 'EQ-001'), { result: 'compliant' });
+    c = updateEntry(c, entryKey('w', 'EQ-001'), { result: 'nonCompliant' });
+    const wb = await build(c);
+    const names = wb.worksheets.map((x) => x.name);
+    expect(names.filter((n) => n.startsWith('新検査項目'))).toEqual([
+      '新検査項目・法令(表)', '新検査項目・法令(裏)', '新検査項目・条例(表)', '新検査項目・条例（裏）',
+    ]);
+    const h1 = wb.getWorksheet('新検査項目・法令(表)')!;
+    expect(v(h1, 'C5')).toBe('尾張ビル');
+    expect(v(h1, 'Q27')).toBe('○');
+    expect(v(wb.getWorksheet('新検査項目・法令(裏)')!, 'Q15')).toBe('△'); // 倉庫棟の消火器(設置済み)が否
   });
 
   it('テナント台帳は1枚15件、超えたら2枚目へ', async () => {

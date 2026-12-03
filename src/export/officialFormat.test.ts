@@ -3,7 +3,7 @@ import { CHECKLIST_ITEMS } from '../data/checklistItems';
 import { INSTRUCTIONS, instructionFor } from '../data/instructions';
 import { EQUIPMENT_OPTIONS } from '../data/labels';
 import { makeBuilding } from '../test/fixtures';
-import { formatCitation, stationOf, toOfficialDigits, toWareki } from './officialFormat';
+import { formatCitation, formatPhone, stationOf, toOfficialDigits, toWareki } from './officialFormat';
 
 describe('official form formatting', () => {
   it('converts to the Japanese era', () => {
@@ -59,5 +59,25 @@ describe('official form formatting', () => {
     expect(instructionFor('NT-005', makeBuilding({ usage: '3ロ' }))).toContain('１年に１回所轄の消防署長に報告すること。');
     expect(instructionFor('NT-005', none)).toContain('３年に１回所轄の消防署長に報告すること。');
     expect(instructionFor('XX-999', none)).toBe('');
+  });
+});
+
+describe('formatPhone(通知書の電話番号にハイフン)', () => {
+  it('固定電話は市外局番で区切る', () => {
+    expect(formatPhone('0888569902')).toBe('088-856-9902');
+    expect(formatPhone('０８８８５６９９０２')).toBe('088-856-9902');
+    expect(formatPhone('0880341111')).toBe('0880-34-1111');
+    expect(formatPhone('0312345678')).toBe('03-1234-5678');
+  });
+  it('携帯電話・フリーダイヤル', () => {
+    expect(formatPhone('09012345678')).toBe('090-1234-5678');
+    expect(formatPhone('0120123456')).toBe('0120-123-456');
+  });
+  it('区切りが入力済み・分からない形はそのまま', () => {
+    expect(formatPhone('088-856-9902')).toBe('088-856-9902');
+    expect(formatPhone('088(856)9902')).toBe('088(856)9902');
+    expect(formatPhone('088ー856ー9902')).toBe('088-856-9902');
+    expect(formatPhone('9902')).toBe('9902');
+    expect(formatPhone('')).toBe('');
   });
 });

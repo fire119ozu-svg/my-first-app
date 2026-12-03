@@ -50,3 +50,28 @@ export function toOfficialDigits(text: string): string {
     return /^\d$/.test(half) ? String.fromCharCode(half.charCodeAt(0) + 0xfee0) : half;
   });
 }
+
+/** 市外局番が4桁の地域(高知県内:中村・宿毛・土佐清水・須崎・佐川・安芸・室戸・香美など) */
+const AREA_CODE_4 = ['0880', '0887', '0889'];
+/** 市外局番が2桁の地域 */
+const AREA_CODE_2 = ['03', '06'];
+
+/**
+ * 電話番号にハイフンを入れる(利用者の指示:2026年12月3日)。
+ * 既にハイフン等の区切りがあれば、全角数字を半角にするだけでそのまま使う。
+ * 固定電話(10桁)は市外局番で区切る(高知市 088-XXX-XXXX、0880/0887/0889 は 4-2-4、03/06 は 2-4-4)。
+ * 携帯・IP電話(070/080/090/050、11桁)は 3-4-4、0120・0800 は 4-3-3。分からない形はそのまま返す
+ */
+export function formatPhone(raw: string): string {
+  const s = raw.trim().replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  if (/[-‐－ー―\s()（）]/.test(s)) return s.replace(/[‐－ー―]/g, '-');
+  if (!/^0\d+$/.test(s)) return s;
+  if (s.length === 11 && /^0[5789]0/.test(s)) return `${s.slice(0, 3)}-${s.slice(3, 7)}-${s.slice(7)}`;
+  if (s.length === 10 && /^0(120|800)/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 7)}-${s.slice(7)}`;
+  if (s.length === 10) {
+    if (AREA_CODE_2.some((a) => s.startsWith(a))) return `${s.slice(0, 2)}-${s.slice(2, 6)}-${s.slice(6)}`;
+    if (AREA_CODE_4.some((a) => s.startsWith(a))) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}`;
+    return `${s.slice(0, 3)}-${s.slice(3, 6)}-${s.slice(6)}`;
+  }
+  return s;
+}
