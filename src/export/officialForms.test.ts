@@ -225,6 +225,8 @@ describe('official forms', () => {
     // 字体の大きさは書き出す前のブックで確かめる(ExcelJS は読み込み時に 10.5 を 10 に丸める)
     const direct = buildWorkbook(ExcelJS, c).getWorksheet('改善計画・結果報告書')!;
     expect(direct.getCell(cell!.address).font.size).toBe(10.5);
+    // 番号は枠の中央(縦横とも)
+    expect(direct.getCell(cell!.row, 1).alignment).toMatchObject({ horizontal: 'center', vertical: 'middle' });
   });
 
   it('keeps two spare rows when there are many findings', async () => {

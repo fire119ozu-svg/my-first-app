@@ -429,7 +429,7 @@ export function addImprovementSheet(wb: ExcelJS.Workbook, c: InspectionCase, fin
     return Math.ceil((f.lines * LINE * (f.size / 10.5) + 4) / 2);
   }));
   for (const x of rows) {
-    put(ws, r, 1, r + 1, 1, x.no, { align: 'center', valign: 'top', border: true });
+    put(ws, r, 1, r + 1, 1, x.no, { align: 'center', valign: 'middle', border: true });
     put(ws, r, 2, r + 1, 4, x.title, { valign: 'top', border: true, size: fit(x.title).size });
     put(ws, r, 5, r + 1, 7, '', { border: true });
     put(ws, r, 8, r, 10, '年　　月　　日', { align: 'right', border: true, indent: 1 });
