@@ -200,6 +200,15 @@ describe('official forms', () => {
     let boxes = 0;
     ws.eachRow((row) => row.getCell(8).value === '□ 改修済  □ 改修計画' && boxes++);
     expect(boxes).toBe(7); // 指導事項2件でも最低7枠(いま使っている様式と同じ)
+    // 枠の高さはすべて同じ(指導事項のある枠と空欄の枠で変えない)
+    const heights = new Set<number | undefined>();
+    ws.eachRow((row) => {
+      if (row.getCell(8).value === '□ 改修済  □ 改修計画') {
+        heights.add(row.height);
+        heights.add(ws.getRow(row.number - 1).height);
+      }
+    });
+    expect(heights.size).toBe(1);
   });
 
   it('keeps two spare rows when there are many findings', async () => {

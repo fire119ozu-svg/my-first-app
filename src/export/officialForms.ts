@@ -419,6 +419,8 @@ export function addImprovementSheet(wb: ExcelJS.Workbook, c: InspectionCase, fin
   // 予備の空欄を2行設け、指導事項が少なくても最低7行(枠)にする
   const blanks = Math.max(MIN_PLAN_ROWS - filled.length, 2);
   const rows = [...filled, ...Array.from({ length: blanks }, () => ({ no: '', title: '' }))];
+  // 2行で1枠(いま使っている様式の1枠 ≒ 38pt)。指導事項が長い場合は広げ、全部の枠を同じ高さにそろえる(利用者の指示:2026年12月3日)
+  const pt = Math.max(19, ...rows.map((x) => Math.ceil((linesIn(ws, x.title, 2, 4) * LINE + 4) / 2)));
   for (const x of rows) {
     put(ws, r, 1, r + 1, 1, x.no, { align: 'center', valign: 'top', border: true });
     put(ws, r, 2, r + 1, 4, x.title, { valign: 'top', border: true });
@@ -426,8 +428,6 @@ export function addImprovementSheet(wb: ExcelJS.Workbook, c: InspectionCase, fin
     put(ws, r, 8, r, 10, '年　　月　　日', { align: 'right', border: true, indent: 1 });
     // ＭＳ 明朝では全角の空白だと列幅に収まらず折り返すため、半角の空白で区切り10ptにする
     put(ws, r + 1, 8, r + 1, 10, '□ 改修済  □ 改修計画', { align: 'center', border: true, size: 10 });
-    // 2行で1枠(いま使っている様式の1枠 ≒ 38pt)。指導事項が長い場合は広げる
-    const pt = Math.max(19, Math.ceil((linesIn(ws, x.title, 2, 4) * LINE + 4) / 2));
     h(r, pt);
     h(r + 1, pt);
     r += 2;
