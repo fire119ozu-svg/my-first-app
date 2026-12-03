@@ -34,6 +34,8 @@ export { parseNumber };
 export interface SiteFormState {
   name: string;
   address: string;
+  /** 敷地面積(㎡。入力途中を許すため文字列) */
+  siteArea: string;
   representative: PersonInfo;
   witness: PersonInfo;
 }
@@ -41,13 +43,14 @@ export interface SiteFormState {
 const emptyPerson = (): PersonInfo => ({ org: '', title: '', name: '' });
 
 export function emptySiteForm(): SiteFormState {
-  return { name: '', address: '', representative: emptyPerson(), witness: emptyPerson() };
+  return { name: '', address: '', siteArea: '', representative: emptyPerson(), witness: emptyPerson() };
 }
 
 export function toSiteForm(s: SiteInfo): SiteFormState {
   return {
     name: s.name,
     address: s.address,
+    siteArea: s.siteArea === undefined ? '' : String(s.siteArea),
     representative: { ...emptyPerson(), ...s.representative },
     witness: { ...emptyPerson(), ...s.witness },
   };
@@ -63,12 +66,18 @@ export function normalizePerson(p: PersonInfo | undefined): PersonInfo | undefin
   return org ? { org, title, name } : { title, name };
 }
 
-export function validateSiteForm(form: SiteFormState): { site: SiteInfo | null; errors: { name?: string } } {
-  if (!form.name.trim()) return { site: null, errors: { name: '名称を入力してください' } };
+export function validateSiteForm(form: SiteFormState): { site: SiteInfo | null; errors: { name?: string; siteArea?: string } } {
+  const errors: { name?: string; siteArea?: string } = {};
+  if (!form.name.trim()) errors.name = '名称を入力してください';
+  const areaText = (form.siteArea ?? '').trim();
+  const siteArea = areaText ? parseNumber(areaText) : undefined;
+  if (siteArea === null || (siteArea !== undefined && siteArea < 0)) errors.siteArea = '敷地面積を数値で入力してください';
+  if (errors.name || errors.siteArea) return { site: null, errors };
   return {
     site: {
       name: form.name.trim(),
       address: form.address.trim(),
+      ...(siteArea !== undefined && siteArea !== null ? { siteArea } : {}),
       representative: normalizePerson(form.representative),
       witness: normalizePerson(form.witness),
     },

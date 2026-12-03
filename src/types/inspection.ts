@@ -127,6 +127,8 @@ export interface SiteInfo {
   name: string;
   /** 所在地 */
   address: string;
+  /** 敷地面積(㎡。未入力は undefined) */
+  siteArea?: number;
   /** 代表者(所有者・管理者・占有者等の代表) */
   representative?: PersonInfo;
   /** 立会者 */

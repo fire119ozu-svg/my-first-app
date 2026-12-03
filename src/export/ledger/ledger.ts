@@ -135,6 +135,11 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
   const s = c.site;
   putFit(ws, 'F3', s.name, { wrap: true });
   putFit(ws, 'Y3', s.address, { wrap: true });
+  // 敷地面積(「敷地面積」の見出しと「㎡」の間の欄)
+  if (s.siteArea !== undefined) {
+    put(ws, 'AE11', s.siteArea);
+    ws.getCell('AE11').numFmt = Number.isInteger(s.siteArea) ? '#,##0' : '#,##0.00';
+  }
   const rep = s.representative;
   if (rep) {
     const title = [rep.title, rep.name].map((x) => x.trim()).filter(Boolean).join('　');

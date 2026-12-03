@@ -12,6 +12,7 @@ import { addShapes } from '../shapes';
 const site = makeSite({
   name: '尾張ビル',
   address: '高知市本町1丁目2番3号',
+  siteArea: 1234.5,
   representative: { org: '尾張興産株式会社', title: '代表取締役', name: '尾張太郎' },
 });
 
@@ -136,6 +137,8 @@ describe('防火対象物台帳', () => {
     const ws = (await build(makeCase())).getWorksheet('台帳表（防火）')!;
     expect(v(ws, 'F3')).toBe('尾張ビル');
     expect(v(ws, 'Y3')).toBe('高知市本町1丁目2番3号');
+    expect(v(ws, 'AE11')).toBe(1234.5);
+    expect(ws.getCell('AE11').numFmt).toBe('#,##0.00');
     expect(v(ws, 'G5')).toBe('尾張興産株式会社\n代表取締役　尾張太郎');
     // 選択肢は原本の文字のまま、選んだほう(複数・要否)を丸で囲む
     expect(v(ws, 'Q13')).toBe('単一 ・ 複数');
