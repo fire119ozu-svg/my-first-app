@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { checklistOf, createCase, entryKey, updateEntry } from '../../logic/inspectionCase';
 import { makeBuilding, makeSite } from '../../test/fixtures';
 import type { BuildingInfo, InspectionCase, Tenant } from '../../types/inspection';
-import { addLedgerSheets, floorApplies, needsDisasterManagement, usageText } from './ledger';
+import { floorApplies } from '../../logic/floorRequirements';
+import { addLedgerSheets, needsDisasterManagement, usageText } from './ledger';
 import layoutJson from './ledgerLayout.json';
 
 const site = makeSite({
@@ -110,11 +111,11 @@ describe('防火対象物台帳', () => {
 
   it('台帳裏に届出済みの条例の届出を書く(火を使用する設備等は設備ごと)', async () => {
     const b = building({
-      facilities: ['substation', 'kitchen'],
+      facilities: ['substation', 'kitchen', 'generator'],
       notifications: { useStartNotice: 'submitted', fireEquipmentNotice: 'submitted', fireManagerAppointment: 'submitted', smallHazmatNotice: 'notSubmitted' },
     });
     const ws = (await build(makeCase(b))).getWorksheet('台帳裏')!;
-    expect([v(ws, 'B2'), v(ws, 'B3'), v(ws, 'B4'), v(ws, 'B5')]).toEqual(['防火対象物使用開始届', '厨房設備', '変電設備・発電設備', null]);
+    expect([v(ws, 'B2'), v(ws, 'B3'), v(ws, 'B4'), v(ws, 'B5'), v(ws, 'B6')]).toEqual(['防火対象物使用開始届', '厨房設備', '発電設備', '変電設備', null]);
     expect(ws.getCell('B3').alignment.horizontal).toBe('center');
   });
 
@@ -147,14 +148,14 @@ describe('防火対象物台帳', () => {
     expect(v(back, 'V1')).toBeFalsy();
   });
 
-  it('棟別:未設置の現状は空欄、義務なしで設置済みは備考に、階の決まりがある設備はその階だけ', async () => {
+  it('棟別:未設置の現状は空欄、義務なしで設置済みは「任」、階の決まりがある設備はその階だけ', async () => {
     const b = building({
       usage: '15', subUsages: [], tenants: [], floorsAbove: 5, floorsBelow: 1, totalFloorArea: 6000, capacity: 100,
       floorAreas: { B1: 1000 }, installedEquipment: ['sprinkler', 'standpipe'],
     });
     const ws = (await build(makeCase(b))).getWorksheet('棟別 表')!;
     // 列:G=B1、I=1階、K=2階、M=3階
-    expect([v(ws, 'G38'), v(ws, 'H38'), v(ws, 'U38')]).toEqual([null, null, '設置あり']);
+    expect([v(ws, 'G38'), v(ws, 'H38'), v(ws, 'U38')]).toEqual(['任', '有', null]);
     expect([v(ws, 'G42'), v(ws, 'H42')]).toEqual(['要', null]); // 自火報:義務あり・未設置
     expect([v(ws, 'G51'), v(ws, 'K51'), v(ws, 'M51'), v(ws, 'N51')]).toEqual([null, null, '要', '有']); // 連結送水管は3階以上
     expect(v(ws, 'U23')).toBe(6000);

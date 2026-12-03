@@ -78,7 +78,8 @@ export type FacilityType =
   | 'boiler'                  // ボイラー・給湯湯沸設備等
   | 'furnace'                 // 炉
   | 'heater'                  // 温風暖房機・ストーブ等
-  | 'substation'              // 変電設備・発電設備
+  | 'substation'              // 変電設備
+  | 'generator'               // 発電設備
   | 'storageBattery'          // 蓄電池設備
   | 'smallQuantityHazmat'     // 少量危険物(指定数量の1/5以上〜指定数量未満)
   | 'designatedCombustibles'; // 指定可燃物

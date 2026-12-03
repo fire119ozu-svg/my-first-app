@@ -170,6 +170,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
       facility('furnace'),
       facility('heater'),
       facility('substation'),
+      facility('generator'),
       facility('storageBattery'),
     ),
     severity: 'medium',
@@ -599,7 +600,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     title: '変電設備・発電設備',
     checkPoint: '設置室の区画・換気、可燃物の存置がないか、標識の掲示、定期点検の実施状況。',
     legalBasis: [kochi('第11条'), kochi('第12条')],
-    condition: facility('substation'),
+    condition: or(facility('substation'), facility('generator')),
     severity: 'medium',
   },
   {

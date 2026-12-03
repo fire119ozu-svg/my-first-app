@@ -6,10 +6,10 @@
  * アプリに入力欄の無い項目(敷地番号・所有者・用途地域・届出年月日など)は空欄のまま出力し、査察員が記入する。
  */
 import type ExcelJS from 'exceljs';
-import { CHECKLIST_ITEMS, getChecklistItem } from '../../data/checklistItems';
+import { getChecklistItem } from '../../data/checklistItems';
 import { getUsageInfo } from '../../data/usageCategories';
 import { floorKeys } from '../../logic/floors';
-import { evaluateCondition } from '../../logic/extractChecklist';
+import { floorEquipmentMark } from '../../logic/floorRequirements';
 import { buildingName, checklistOf, entryKey } from '../../logic/inspectionCase';
 import { judgeRecord } from '../../logic/openings';
 import type {
@@ -92,38 +92,6 @@ function mark(c: InspectionCase, b: BuildingInfo, itemId: string): string {
   return b.installedEquipment.includes(eq) ? '△' : '×';
 }
 
-/**
- * 棟別の設置基準及び現状。required:用途・規模から設置義務あり(設置済みかどうかに関係なく抽出条件で判定)、
- * installed:設置済み。どちらでもなければ null
- */
-function equipmentMark(b: BuildingInfo, eq: FireEquipmentType): { required: boolean; installed: boolean } | null {
-  const item = CHECKLIST_ITEMS.find((i) => i.equipment === eq);
-  const required = item ? evaluateCondition(item.condition, { ...b, installedEquipment: [] }) : false;
-  const installed = b.installedEquipment.includes(eq);
-  return required || installed ? { required, installed } : null;
-}
-
-/**
- * その階に設置する設備か(設置基準の階の決まりが明らかなもののみ。それ以外は全階)。
- * 連結散水設備:地階、連結送水管:3階以上(放水口)、非常コンセント設備:11階以上、避難器具:1階・11階以上を除く
- */
-export function floorApplies(eq: FireEquipmentType, floor: FloorKey): boolean {
-  const basement = floor.startsWith('B');
-  const n = basement ? 0 : Number(floor);
-  switch (eq) {
-    case 'connectedSprinkler':
-      return basement;
-    case 'standpipe':
-      return n >= 3;
-    case 'emergencyOutlet':
-      return n >= 11;
-    case 'evacuationDevice':
-      return basement || (n >= 2 && n <= 10);
-    default:
-      return true;
-  }
-}
-
 /** 項を数字と枝に分ける(例:16イ → ['16', 'イ']、6イ(1) → ['6', 'イ(1)']、16の2 → ['16の2', '']) */
 function splitUsage(code: UsageCategory): [string, string] {
   const m = code.match(/^(\d+(?:の\d+)?)(.*)$/);
@@ -201,7 +169,8 @@ const FIRE_EQUIPMENT_NAMES: [FacilityType, string][] = [
   ['boiler', 'ボイラー・給湯湯沸設備'],
   ['kitchen', '厨房設備'],
   ['heater', '暖房機・ストーブ'],
-  ['substation', '変電設備・発電設備'],
+  ['generator', '発電設備'],
+  ['substation', '変電設備'],
   ['storageBattery', '蓄電池設備'],
 ];
 
@@ -282,12 +251,19 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
   const floors = floorKeys(b);
   const pages = Math.max(1, Math.ceil(floors.length / FLOOR_COLS.length));
   const [usageNo, usageSub] = splitUsage(b.usage);
-  // 設備ごとの設置基準(要)と現状(有/無)。各階に同じ記号を書く(階ごとの設置基準は判定していない)
-  const equipmentMarks = EQUIPMENT_ROWS.map(([eq, row]) => [row, equipmentMark(b, eq), eq] as const);
-  const extraRows: [number, string, FireEquipmentType][] = [];
-  if (equipmentMark(b, 'outdoorHydrant')) extraRows.push([41, '屋外消火栓設備', 'outdoorHydrant']);
-  const alarm = (['gasLeakAlarm', 'leakageAlarm'] as const).find((eq) => equipmentMark(b, eq));
-  if (alarm) extraRows.push([45, alarm === 'gasLeakAlarm' ? 'ガス漏れ火災警報設備' : '漏電火災警報器', alarm]);
+  // 設置基準及び現状の行(空き行には、いずれかの階に記号が付く屋外消火栓・ガス漏れ/漏電を記入)
+  const anyFloor = (eq: FireEquipmentType) => floors.some((f) => floorEquipmentMark(b, eq, f));
+  const rows: [number, FireEquipmentType][] = EQUIPMENT_ROWS.map(([eq, row]) => [row, eq]);
+  const labels: [number, string][] = [];
+  if (anyFloor('outdoorHydrant')) {
+    rows.push([41, 'outdoorHydrant']);
+    labels.push([41, '屋外消火栓設備']);
+  }
+  const alarm = (['gasLeakAlarm', 'leakageAlarm'] as const).find(anyFloor);
+  if (alarm) {
+    rows.push([45, alarm]);
+    labels.push([45, alarm === 'gasLeakAlarm' ? 'ガス漏れ火災警報設備' : '漏電火災警報器']);
+  }
 
   for (let p = 0; p < pages; p++) {
     const base = p === 0 ? '棟別 表' : pages > 2 ? `棟別 裏${p}` : '棟別 裏';
@@ -305,8 +281,12 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
         putFit(ws, 'Q13', b.renovation.location, { shrink: true });
         put(ws, 'Q15', b.renovation.area ? `${b.renovation.area}㎡` : '');
       }
-      if (equipmentMark(b, 'specialExtinguishing')) putFit(ws, 'B39', '特殊消火', { shrink: true, size: 8 });
-      for (const [row, label] of extraRows) putFit(ws, `A${row}`, label, { shrink: true });
+      // 特殊消火設備は設置する部分が分からないので備考に(任意設置)
+      if (b.installedEquipment.includes('specialExtinguishing')) {
+        putFit(ws, 'B39', '特殊消火', { shrink: true, size: 8 });
+        putFit(ws, 'U39', '任(設置階を記入)', { shrink: true, size: 8 });
+      }
+      for (const [row, label] of labels) putFit(ws, `A${row}`, label, { shrink: true });
     }
 
     const pageFloors = floors.slice(p * FLOOR_COLS.length, (p + 1) * FLOOR_COLS.length);
@@ -322,20 +302,14 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
         ws.getCell(`${col}23`).numFmt = '#,##0.00';
       }
       putFit(ws, `${col}25`, floorUsage(b, f), { shrink: true, size: 8, horizontal: 'center' });
-      // 設置基準及び現状:設置義務があれば基準の列に「要」、設置済みなら現状の列に「有」
-      // (未設置の現状は「無」か代替かを査察員が判断するので空欄。義務なしで設置済みの設備は設置階が分からないので備考に書く)
-      const rows = [...equipmentMarks, ...extraRows.map(([row, , eq]) => [row, equipmentMark(b, eq), eq] as const)];
-      for (const [row, m, eq] of rows) {
-        if (!m?.required || !floorApplies(eq, f)) continue;
-        putFit(ws, `${col}${row}`, '要', { horizontal: 'center' });
-        if (m.installed) putFit(ws, `${next}${row}`, '有', { horizontal: 'center' });
+      // 設置基準及び現状:基準=要(設置義務あり)/任(義務なしで設置済み)、現状=有(設置済み。未設置は査察員が記入)
+      for (const [row, eq] of rows) {
+        const m = floorEquipmentMark(b, eq, f);
+        if (!m) continue;
+        putFit(ws, `${col}${row}`, m.standard, { horizontal: 'center' });
+        if (m.current) putFit(ws, `${next}${row}`, m.current, { horizontal: 'center' });
       }
     });
-    if (p === 0) {
-      for (const [row, m] of [...equipmentMarks, ...extraRows.map(([row, , eq]) => [row, equipmentMark(b, eq)] as const)]) {
-        if (m && !m.required && m.installed) putFit(ws, `U${row}`, '設置あり', { shrink: true, size: 9 });
-      }
-    }
     // 延べ面積は最後の1枚の計の欄に
     if (p === pages - 1 && b.totalFloorArea > 0) {
       putFit(ws, 'U23', b.totalFloorArea, { horizontal: 'right', shrink: true });

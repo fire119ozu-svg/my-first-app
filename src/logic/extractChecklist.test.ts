@@ -155,3 +155,12 @@ describe('屋内消火栓設備の基準面積の緩和(令第11条第2項)', ()
     expect(ids(building({ ...b, structure: 'fireResistantFinish', installedEquipment: ['indoorHydrant'] }))).toContain('EQ-002');
   });
 });
+
+describe('変電設備・発電設備(別々に選ぶ)', () => {
+  const ids = (b: BuildingInfo) => extractChecklistItems(b).map((i) => i.id);
+  it('発電設備だけでも変電設備・発電設備の項目と設置届出を抽出する', () => {
+    expect(ids(makeBuilding({ facilities: ['generator'] }))).toEqual(expect.arrayContaining(['FU-005', 'NT-002']));
+    expect(ids(makeBuilding({ facilities: ['substation'] }))).toEqual(expect.arrayContaining(['FU-005', 'NT-002']));
+    expect(ids(makeBuilding({ facilities: [] }))).not.toContain('FU-005');
+  });
+});
