@@ -107,9 +107,17 @@ def main(src_xls, src_xlsx, out):
             cols.append(round(info.width / 256, 3) if info else 8.43)
         rows = {str(r + 1): round(info.height / 20, 2) for r, info in sh.rowinfo_map.items() if r + 1 <= max_row}
         pm = ws.page_margins
+        # 文字ごとに字体の大きさが違うセル(○を16pt、狭い欄の縦書きを8ptなど) [行, 列, [[開始位置, 字体名, 大きさ, 太字], ...]]
+        rich = []
+        for (r, c), runlist in sorted(sh.rich_text_runlist_map.items()):
+            parts = []
+            for pos, fi in runlist:
+                f = book.font_list[fi]
+                parts.append([pos, f.name, f.height / 20] + ([1] if f.bold else []))
+            rich.append([r + 1, c + 1, parts])
         sheets[key] = {
             'cols': cols, 'rows': rows, 'dr': ws.sheet_format.defaultRowHeight, 'merges': merges,
-            'cells': cells, 'runs': runs,
+            'cells': cells, 'runs': runs, 'rich': rich,
             'margins': {k: round(getattr(pm, k), 3) for k in ('left', 'right', 'top', 'bottom', 'header', 'footer')},
         }
     with open(out, 'w', encoding='utf-8') as f:

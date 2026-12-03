@@ -31,6 +31,8 @@ export interface SheetLayout {
   cells: [number, number, number, string | number][];
   /** 罫線だけのセル [行, 列1, 列2, 書式番号](同じ書式が続く範囲) */
   runs: number[][];
+  /** 文字ごとに字体が違うセル [行, 列, [[開始位置, 字体名, 大きさ, 太字?], ...]](○を16pt、狭い欄の縦書きを8ptなど) */
+  rich?: [number, number, [number, string, number, number?][]][];
   margins: { left: number; right: number; top: number; bottom: number; header: number; footer: number };
 }
 
@@ -121,7 +123,27 @@ export function addLayoutSheet(wb: ExcelJS.Workbook, key: LayoutKey, name: strin
     // 結合範囲の左上以外の値は Excel でも表示されないので書かない(書くと左上の値を上書きする)
     if (isMaster.has(`${r},${c}`) || !inMerge(r, c)) cell.value = v;
   }
+  for (const [r, c, parts] of l.rich ?? []) {
+    const cell = ws.getCell(r, c);
+    if (typeof cell.value === 'string') cell.value = { richText: richRuns(cell.value, cell.font, parts) };
+  }
   return ws;
+}
+
+/** 原本の文字ごとの字体を ExcelJS の richText に(最初の区切りより前はセルの字体) */
+function richRuns(
+  text: string,
+  base: Partial<ExcelJS.Font> | undefined,
+  parts: [number, string, number, number?][],
+): ExcelJS.RichText[] {
+  const out: ExcelJS.RichText[] = [];
+  if (parts.length && parts[0][0] > 0) out.push({ text: text.slice(0, parts[0][0]), font: { ...base } });
+  parts.forEach(([pos, name, size, bold], i) => {
+    const end = i + 1 < parts.length ? parts[i + 1][0] : text.length;
+    const t = text.slice(pos, end);
+    if (t) out.push({ text: t, font: { ...base, name, size, bold: bold === 1 } });
+  });
+  return out;
 }
 
 /** 結合範囲の左上に値を書く(書式は枠のまま) */
