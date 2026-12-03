@@ -49,3 +49,26 @@ export function sumPerFloor(
   // 小数の誤差を丸める(0.1 + 0.2 等)
   return { total: Math.round(total * 100) / 100, filled, invalid };
 }
+
+/** 階の値に加算する(空欄・数値でない入力は0から。小数の誤差を丸める) */
+export function addToValue(current: string | undefined, add: number): string {
+  const base = parseNumber(current ?? '') ?? 0;
+  return String(Math.round((base + add) * 100) / 100);
+}
+
+/**
+ * 加算ボタンを押した回数を保存する欄のキー(例:"abilityUnits:counts")。
+ * 値は「階|ボタンの表示名」→ 回数(文字列)。ボタンに回数を表示するためのもので、Excel には出さない
+ */
+export function incrementCountsKey(fieldKey: string): string {
+  return `${fieldKey}:counts`;
+}
+
+export function incrementCountKey(floor: FloorKey, label: string): string {
+  return `${floor}|${label}`;
+}
+
+/** その階の回数をすべて消す(入力欄を空にしたとき) */
+export function clearFloorCounts(counts: Record<string, string>, floor: FloorKey): Record<string, string> {
+  return Object.fromEntries(Object.entries(counts).filter(([k]) => !k.startsWith(`${floor}|`)));
+}

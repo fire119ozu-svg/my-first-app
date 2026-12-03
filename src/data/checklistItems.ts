@@ -247,7 +247,19 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     severity: 'high',
     note: '地階・無窓階・3階以上の階は床面積50㎡以上で設置が必要(階ごとに判定)。3項は火を使用する設備器具があれば面積によらず必要。',
     fields: [
-      { key: 'abilityUnits', kind: 'perFloorNumber', label: '設置能力単位(階ごと)', unit: '単位', decimal: true },
+      {
+        key: 'abilityUnits',
+        kind: 'perFloorNumber',
+        label: '設置能力単位(階ごと)',
+        unit: '単位',
+        decimal: true,
+        // 消火器の型ごとの能力単位(利用者の指示:10型=3、6型=2、4型=1)
+        increments: [
+          { label: '10型', add: 3 },
+          { label: '6型', add: 2 },
+          { label: '4型', add: 1 },
+        ],
+      },
     ],
   },
   {
@@ -338,6 +350,7 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     category: 'equipment',
     equipment: 'fireDeptNotification',
     title: '消防機関へ通報する火災報知設備',
+    legalNonInstallation: true,
     checkPoint:
       '火災通報装置の電源、通報先・通報内容の設定が適正か。6項イ(1)(2)・6項ロ等は自動火災報知設備と連動しているか。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第23条'), law('消防法施行規則', '第25条')],

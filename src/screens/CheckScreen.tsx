@@ -7,7 +7,17 @@ import { Header, HeaderLink } from '../components/Header';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
 import { instructionFor } from '../data/instructions';
 import { groupByCategory } from '../logic/extractChecklist';
-import { asPerFloor, asText, floorKeys, floorLabel, sumPerFloor } from '../logic/floors';
+import {
+  addToValue,
+  asPerFloor,
+  asText,
+  clearFloorCounts,
+  floorKeys,
+  floorLabel,
+  incrementCountKey,
+  incrementCountsKey,
+  sumPerFloor,
+} from '../logic/floors';
 import { getUsageInfo } from '../data/usageCategories';
 import {
   addEntryPhoto,
@@ -28,6 +38,7 @@ import { paths } from '../router';
 import { deletePhoto, getCase, saveCase, savePhoto } from '../storage/caseStore';
 import {
   checkResultLabel,
+  resultOptions,
   type CheckEntry,
   type CheckResult,
   type ChecklistItem,
@@ -50,7 +61,6 @@ function photoErrorMessage(e: unknown): string {
 }
 
 const SEVERITY_LABELS: Record<Severity, string> = { high: '重要', medium: '中', low: '軽' };
-const RESULTS: CheckResult[] = ['compliant', 'nonCompliant', 'notApplicable'];
 
 type Filter = 'all' | 'pending' | 'nonCompliant';
 type SaveState = 'saved' | 'saving' | 'error';
@@ -446,7 +456,7 @@ const CheckItemCard = memo(function CheckItemCard({
         {item.note && <p className="note">{item.note}</p>}
       </details>
       <div className="result-buttons" role="radiogroup" aria-label={`${item.title}の判定`}>
-        {RESULTS.map((r) => (
+        {resultOptions(item, result).map((r) => (
           <button
             key={r}
             type="button"
@@ -465,9 +475,11 @@ const CheckItemCard = memo(function CheckItemCard({
           key={def.key}
           def={def}
           value={entry?.fields?.[def.key]}
+          counts={entry?.fields?.[incrementCountsKey(def.key)]}
           floors={floors}
           readOnly={readOnly}
           onChange={(v) => onField(key, def.key, v)}
+          onCounts={(v) => onField(key, incrementCountsKey(def.key), v)}
         />
       ))}
       <PhotoStrip
@@ -521,11 +533,14 @@ const CheckItemCard = memo(function CheckItemCard({
 function ItemField(props: {
   def: ItemFieldDef;
   value: ItemFieldValue | undefined;
+  /** 加算ボタンを押した回数(perFloorNumber の increments 用) */
+  counts?: ItemFieldValue;
   floors: FloorKey[];
   readOnly: boolean;
   onChange: (v: ItemFieldValue) => void;
+  onCounts: (v: ItemFieldValue) => void;
 }) {
-  const { def, value, floors, readOnly, onChange } = props;
+  const { def, value, counts: rawCounts, floors, readOnly, onChange, onCounts } = props;
   const id = useId();
 
   if (def.kind === 'text') {
@@ -546,6 +561,7 @@ function ItemField(props: {
   }
 
   const perFloor = asPerFloor(value);
+  const counts = asPerFloor(rawCounts);
   const sum = sumPerFloor(value, floors);
   return (
     <fieldset className="item-field">
@@ -555,19 +571,51 @@ function ItemField(props: {
       ) : (
         <div className="floor-grid">
           {floors.map((f) => (
-            <label key={f} className="floor-row">
-              <span className="floor-name">{floorLabel(f)}</span>
-              <input
-                type="text"
-                inputMode={def.decimal ? 'decimal' : 'numeric'}
-                className="item-field-input num"
-                value={perFloor[f] ?? ''}
-                disabled={readOnly}
-                aria-label={`${floorLabel(f)}の${def.label}`}
-                onChange={(e) => onChange({ ...perFloor, [f]: e.target.value })}
-              />
-              <span className="unit">{def.unit}</span>
-            </label>
+            <div key={f} className="floor-item">
+              <label className="floor-row">
+                <span className="floor-name">{floorLabel(f)}</span>
+                <input
+                  type="text"
+                  inputMode={def.decimal ? 'decimal' : 'numeric'}
+                  className="item-field-input num"
+                  value={perFloor[f] ?? ''}
+                  disabled={readOnly}
+                  aria-label={`${floorLabel(f)}の${def.label}`}
+                  onChange={(e) => {
+                    onChange({ ...perFloor, [f]: e.target.value });
+                    // 入力欄を空にしたら、その階のボタンの回数も0に戻す
+                    if (def.increments && e.target.value.trim() === '' && Object.keys(counts).some((k) => k.startsWith(`${f}|`))) {
+                      onCounts(clearFloorCounts(counts, f));
+                    }
+                  }}
+                />
+                <span className="unit">{def.unit}</span>
+              </label>
+              {def.increments && (
+                <div className="increment-buttons">
+                  {def.increments.map((inc) => {
+                    const ck = incrementCountKey(f, inc.label);
+                    const n = Number(counts[ck] ?? 0) || 0;
+                    return (
+                      <button
+                        key={inc.label}
+                        type="button"
+                        className={`increment-btn${n > 0 ? ' pressed' : ''}`}
+                        disabled={readOnly}
+                        aria-label={`${floorLabel(f)}に${inc.label}を追加(${inc.add}${def.unit}、${n}回押した)`}
+                        onClick={() => {
+                          onChange({ ...perFloor, [f]: addToValue(perFloor[f], inc.add) });
+                          onCounts({ ...counts, [ck]: String(n + 1) });
+                        }}
+                      >
+                        {inc.label}
+                        <small>{n}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           ))}
         </div>
       )}

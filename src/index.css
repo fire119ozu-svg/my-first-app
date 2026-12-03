@@ -443,10 +443,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
   touch-action: manipulation; /* ダブルタップズームを防ぎ反応を速くする */
 }
 .result-btn.compliant { color: var(--color-ok); }
+.result-btn.compliantNotInstalled { color: var(--color-ok); font-size: 0.95rem; }
 .result-btn.nonCompliant { color: var(--color-ng); }
 .result-btn.notApplicable { color: var(--color-muted); font-size: 0.95rem; }
 .result-btn.on { color: #fff; }
 .result-btn.compliant.on { border-color: var(--color-ok); background: var(--color-ok); }
+.result-btn.compliantNotInstalled.on { border-color: var(--color-ok); background: var(--color-ok); }
 .result-btn.nonCompliant.on { border-color: var(--color-ng); background: var(--color-ng); }
 .result-btn.notApplicable.on { border-color: #8e8e93; background: #8e8e93; }
 .result-btn:disabled { opacity: 0.55; }
@@ -523,6 +525,29 @@ fieldset.item-field > legend + * { clear: both; }
 .item-field-input.num { text-align: right; }
 .floor-grid { display: grid; gap: 6px; }
 .floor-row { display: grid; grid-template-columns: 5.5em 1fr 2.5em; align-items: center; gap: 8px; }
+.floor-item + .floor-item { margin-top: 4px; }
+.increment-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 4px calc(5.5em + 8px); }
+.increment-btn {
+  min-height: 44px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--color-text);
+  font-size: 1rem;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+.increment-btn small { color: var(--color-muted); font-weight: 400; font-size: 0.85rem; }
+.increment-btn.pressed { border-color: var(--color-ok); }
+.increment-btn.pressed small { color: var(--color-ok); font-weight: 700; }
+.increment-btn:active:not(:disabled) { background: #f2f2f7; }
+.increment-btn:disabled { opacity: 0.55; }
 .floor-name { font-size: 0.9rem; }
 .floor-total {
   display: flex;
