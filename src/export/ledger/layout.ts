@@ -77,9 +77,21 @@ function applyStyle(cell: ExcelJS.Cell, s: LayoutStyle) {
   if (s.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${s.fill}` } };
 }
 
+/** 列番号(1始まり)→ 列名(A, B, …, AA) */
+function colLetter(n: number): string {
+  let s = '';
+  for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
 /** 台帳の枠のシートを作る(1ページに収めて印刷) */
 export function addLayoutSheet(wb: ExcelJS.Workbook, key: LayoutKey, name: string): Worksheet {
   const l = layout.sheets[key];
+  // 枠の範囲(罫線・文字のある範囲)。原本には枠の右外に空の結合セルがあり、
+  // 残すと Excel が印刷範囲に含めて1ページに合わせるときに縮む(台帳裏・法令で約75%)ため、枠の外の結合は作らない
+  const lastCol = Math.max(...l.runs.map((r) => r[2]), ...l.cells.map((c) => c[1]));
+  const merges = l.merges.filter((m) => m[3] <= lastCol);
+  const lastRow = Math.max(...l.runs.map((r) => r[0]), ...l.cells.map((c) => c[0]), ...merges.map((m) => m[2]));
   const ws = wb.addWorksheet(name, {
     pageSetup: {
       paperSize: 9,
@@ -89,19 +101,20 @@ export function addLayoutSheet(wb: ExcelJS.Workbook, key: LayoutKey, name: strin
       fitToHeight: 1,
       horizontalCentered: false,
       margins: l.margins,
+      printArea: `A1:${colLetter(lastCol)}${lastRow}`,
     },
     properties: { defaultRowHeight: l.dr },
   });
   ws.columns = l.cols.map((width) => ({ width }));
   for (const [r, h] of Object.entries(l.rows)) ws.getRow(Number(r)).height = h;
   // 結合は書式より先に(ExcelJS は結合時に左上のセルの書式を範囲全体へ写すため、罫線が崩れる)
-  for (const [r1, c1, r2, c2] of l.merges) ws.mergeCells(r1, c1, r2, c2);
+  for (const [r1, c1, r2, c2] of merges) ws.mergeCells(r1, c1, r2, c2);
   for (const [r, c1, c2, st] of l.runs) {
     for (let c = c1; c <= c2; c++) applyStyle(ws.getCell(r, c), layout.styles[st]);
   }
-  const isMaster = new Set(l.merges.map(([r, c]) => `${r},${c}`));
+  const isMaster = new Set(merges.map(([r, c]) => `${r},${c}`));
   const inMerge = (r: number, c: number) =>
-    l.merges.some(([r1, c1, r2, c2]) => r >= r1 && r <= r2 && c >= c1 && c <= c2);
+    merges.some(([r1, c1, r2, c2]) => r >= r1 && r <= r2 && c >= c1 && c <= c2);
   for (const [r, c, st, v] of l.cells) {
     const cell = ws.getCell(r, c);
     applyStyle(cell, layout.styles[st]);

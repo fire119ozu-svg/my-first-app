@@ -106,6 +106,18 @@ describe('防火対象物台帳', () => {
     expect(checked).toBeGreaterThan(100);
   });
 
+  it('印刷範囲は枠だけ(枠の外の空の結合を含めると1ページに合わせるときに縮む)', async () => {
+    const wb = await build(makeCase());
+    const area = (n: string) => wb.getWorksheet(n)!.pageSetup.printArea;
+    expect(area('台帳裏')).toBe('A1:X44');
+    expect(area('新検査項目・法令(表)')).toBe('A1:AD69');
+    expect(area('新検査項目・法令(裏)')).toBe('A1:AD71');
+    expect(area('棟別 表')).toBe('A1:W59');
+    // 台帳裏の枠の外(Y列より右)に結合セルを作らない
+    const ura = wb.getWorksheet('台帳裏')!;
+    expect(ura.getCell('AA9').isMerged).toBe(false);
+  });
+
   it('防災管理が必要な棟があれば台帳表(防災)を使う', async () => {
     expect(needsDisasterManagement(building({ totalFloorArea: 52000 }))).toBe(true);
     expect(needsDisasterManagement(building({ totalFloorArea: 15000 }))).toBe(false);
