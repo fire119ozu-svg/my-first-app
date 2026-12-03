@@ -518,9 +518,9 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     title: '消防用水',
     checkPoint: '標識の掲出、採水口・吸管投入孔の障害物、消防ポンプ自動車が接近できる経路の確保、必要な水量が保たれているか。',
     legalBasis: [law('消防法', '第17条'), law('消防法施行令', '第27条')],
-    condition: requiredOrInstalled('fireWater', and(highRise, area(25000))),
+    condition: requiredOrInstalled('fireWater', onAnyFloor('fireWater')),
     severity: 'medium',
-    note: '高さ31m超で延べ面積(地階を除く)25000㎡以上のもののほか、敷地面積20000㎡以上で1階・2階の床面積合計(耐火15000㎡、準耐火10000㎡、その他5000㎡以上)のものも対象(敷地面積は入力項目にないため、設置済みの場合に抽出する)。',
+    note: '高さ31m超で延べ面積(地階を除く)25000㎡以上のもの、又は敷地面積20000㎡以上で1階・2階の床面積合計が耐火建築物15000㎡、準耐火建築物10000㎡、その他5000㎡以上のものに設置義務あり(構造が未選択なら5000㎡で判定。同一敷地内の複数の建築物の合算は含まない)。',
   },
   {
     id: 'EQ-014',

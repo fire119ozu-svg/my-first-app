@@ -211,7 +211,11 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
     return { site: validateSiteForm(draft.site), buildings: draft.buildings.map(validateBuildingForm) };
   }, [draft]);
   const itemCount = useMemo(
-    () => (validation?.buildings ?? []).reduce((n, v) => n + (v.building ? extractChecklistItems(v.building).length : 0), 0),
+    () =>
+      (validation?.buildings ?? []).reduce(
+        (n, v) => n + (v.building ? extractChecklistItems(v.building, undefined, validation?.site.site ?? {}).length : 0),
+        0,
+      ),
     [validation],
   );
 

@@ -57,3 +57,13 @@ describe('階ごとの設置基準', () => {
     expect(floorEquipmentMark(b, 'emergencyOutlet', '1')).toBeNull();
   });
 });
+
+describe('消防用水(敷地面積)', () => {
+  it('敷地面積20000㎡以上で1・2階の合計が基準以上なら1階の欄に「要」', () => {
+    const b = makeBuilding({ usage: '12イ', totalFloorArea: 6000, floorsAbove: 2, floorAreas: { '1': 3000, '2': 3000 } });
+    expect(requiredOnFloor(b, 'fireWater', '1', { siteArea: 25000 })).toBe(true);
+    expect(requiredOnFloor(b, 'fireWater', '2', { siteArea: 25000 })).toBe(false);
+    expect(requiredOnFloor(b, 'fireWater', '1')).toBe(false);
+    expect(floorEquipmentMark(b, 'fireWater', '1', { siteArea: 25000 })).toEqual({ standard: '要', current: '' });
+  });
+});
