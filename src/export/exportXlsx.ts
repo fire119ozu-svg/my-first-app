@@ -5,13 +5,18 @@
 import { allPhotoIds } from '../logic/inspectionCase';
 import { listPhotosByCase } from '../storage/caseStore';
 import type { InspectionCase } from '../types/inspection';
-import { buildWorkbook, type ExportPhoto } from './buildWorkbook';
+import type { ExportPhoto } from './buildWorkbook';
 import { exportFileName } from './format';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export async function createXlsxFile(c: InspectionCase): Promise<File> {
-  const [{ default: ExcelJS }, photos] = await Promise.all([import('exceljs'), loadPhotos(c)]);
+  // 出力処理(台帳の枠のデータを含む)も出力時に読み込む
+  const [{ default: ExcelJS }, { buildWorkbook }, photos] = await Promise.all([
+    import('exceljs'),
+    import('./buildWorkbook'),
+    loadPhotos(c),
+  ]);
   const wb = buildWorkbook(ExcelJS, c, { photos });
   const buffer = await wb.xlsx.writeBuffer();
   return new File([buffer], exportFileName(c), { type: XLSX_MIME });
