@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { checklistOf, createCase, entryKey, updateEntry } from '../../logic/inspectionCase';
 import { makeBuilding, makeSite } from '../../test/fixtures';
 import type { BuildingInfo, InspectionCase, Tenant } from '../../types/inspection';
-import { addLedgerSheets, needsDisasterManagement, usageText } from './ledger';
+import { addLedgerSheets, floorApplies, needsDisasterManagement, usageText } from './ledger';
 import layoutJson from './ledgerLayout.json';
 
 const site = makeSite({
@@ -121,17 +121,39 @@ describe('防火対象物台帳', () => {
     });
     const wb = await build(makeCase(b));
     const ws = wb.getWorksheet('棟別 表')!;
-    expect(v(ws, 'D5')).toBe('16項イ');
+    expect([v(ws, 'B5'), v(ws, 'D5'), v(ws, 'K5'), v(ws, 'V1')]).toEqual(['16', 'イ', '非該当', '001']);
     expect(v(ws, 'M1')).toBe('高層建築物（非）');
     expect(['G', 'I', 'K', 'M', 'O', 'Q', 'S'].map((c) => v(ws, `${c}19`))).toEqual(['B1', '1', '2', '3', '4', '5', '6']);
     expect(v(ws, 'I23')).toBe(300);
     expect(v(ws, 'K21')).toBe('該'); // 2階:開口部なし → 無窓階
     expect(v(ws, 'G21')).toBe('該・非'); // 地階は空けたまま
     expect(v(ws, 'I25')).toBe('3項ロ');
-    expect(v(ws, 'U36')).toBe('設置');
-    expect(v(ws, 'U42')).toBe('設置');
+    // 設置基準及び現状:基準=要、現状=有(未設置は無)を各階に
+    expect([v(ws, 'G36'), v(ws, 'H36'), v(ws, 'S36'), v(ws, 'T36')]).toEqual(['要', '有', '要', '有']);
+    expect([v(ws, 'G42'), v(ws, 'H42')]).toEqual(['要', '有']);
+    expect(v(ws, 'U36')).toBeFalsy();
+    // 延べ面積は最後の1枚の計の欄
+    expect(v(ws, 'U23')).toBeFalsy();
     const back = wb.getWorksheet('棟別 裏')!;
     expect([v(back, 'G19'), v(back, 'I19')]).toEqual(['7', '8']);
+    expect(v(back, 'U23')).toBe(2400);
+    expect([v(back, 'G36'), v(back, 'H36')]).toEqual(['要', '有']);
+    // 続きの1枚は見出しを書かない(記入例のとおり)
+    expect(v(back, 'B5')).toBeFalsy();
+    expect(v(back, 'V1')).toBeFalsy();
+  });
+
+  it('棟別:未設置の現状は空欄、義務なしで設置済みは備考に、階の決まりがある設備はその階だけ', async () => {
+    const b = building({
+      usage: '15', subUsages: [], tenants: [], floorsAbove: 5, floorsBelow: 1, totalFloorArea: 6000, capacity: 100,
+      floorAreas: { B1: 1000 }, installedEquipment: ['sprinkler', 'standpipe'],
+    });
+    const ws = (await build(makeCase(b))).getWorksheet('棟別 表')!;
+    // 列:G=B1、I=1階、K=2階、M=3階
+    expect([v(ws, 'G38'), v(ws, 'H38'), v(ws, 'U38')]).toEqual([null, null, '設置あり']);
+    expect([v(ws, 'G42'), v(ws, 'H42')]).toEqual(['要', null]); // 自火報:義務あり・未設置
+    expect([v(ws, 'G51'), v(ws, 'K51'), v(ws, 'M51'), v(ws, 'N51')]).toEqual([null, null, '要', '有']); // 連結送水管は3階以上
+    expect(v(ws, 'U23')).toBe(6000);
   });
 
   it('立入検査表:適=○、否=×、設置済みの設備の否=△、未判定は空欄', async () => {
@@ -165,6 +187,14 @@ describe('防火対象物台帳', () => {
     expect([v(ws, 'A5'), v(ws, 'B5'), v(ws, 'D5'), v(ws, 'E5')]).toEqual(['1', 'テナント1', '3項ロ', 50]);
     expect(v(ws, 'I5')).toBe('収容人員 10人');
     expect(v(sheets[1], 'B5')).toBe('テナント16');
+  });
+
+  it('設備の設置階', () => {
+    expect(['B1', '1', '3'].map((f) => floorApplies('connectedSprinkler', f))).toEqual([true, false, false]);
+    expect(['B1', '2', '3'].map((f) => floorApplies('standpipe', f))).toEqual([false, false, true]);
+    expect(['10', '11'].map((f) => floorApplies('emergencyOutlet', f))).toEqual([false, true]);
+    expect(['B1', '1', '2', '10', '11'].map((f) => floorApplies('evacuationDevice', f))).toEqual([true, false, true, true, false]);
+    expect(floorApplies('autoFireAlarm', '1')).toBe(true);
   });
 
   it('項の表記', () => {
