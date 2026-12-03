@@ -49,3 +49,9 @@ export function sumPerFloor(
   // 小数の誤差を丸める(0.1 + 0.2 等)
   return { total: Math.round(total * 100) / 100, filled, invalid };
 }
+
+/** 階の値に加算する(空欄・数値でない入力は0から。小数の誤差を丸める) */
+export function addToValue(current: string | undefined, add: number): string {
+  const base = parseNumber(current ?? '') ?? 0;
+  return String(Math.round((base + add) * 100) / 100);
+}

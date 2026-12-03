@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { floorKeys, floorLabel, sumPerFloor } from './floors';
+import { addToValue, floorKeys, floorLabel, sumPerFloor } from './floors';
 
 describe('floors', () => {
   it('lists basement (deepest first) then above-ground floors', () => {
@@ -17,5 +17,15 @@ describe('floors', () => {
     expect(sumPerFloor(v, ['B1', '1', '2', '3'])).toEqual({ total: 6.5, filled: 3, invalid: 1 });
     expect(sumPerFloor(undefined, ['1'])).toEqual({ total: 0, filled: 0, invalid: 0 });
     expect(sumPerFloor({ '1': '0.1', '2': '0.2' }, ['1', '2']).total).toBe(0.3);
+  });
+});
+
+describe('addToValue(消火器の型ボタン)', () => {
+  it('空欄は0から足し、入力済みの値に足す', () => {
+    expect(addToValue(undefined, 3)).toBe('3');
+    expect(addToValue('', 2)).toBe('2');
+    expect(addToValue('12', 3)).toBe('15');
+    expect(addToValue('１２', 1)).toBe('13');
+    expect(addToValue('1.5', 2)).toBe('3.5');
   });
 });

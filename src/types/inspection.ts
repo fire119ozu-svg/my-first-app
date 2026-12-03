@@ -306,6 +306,11 @@ export type ItemFieldDef =
       unit: string;
       /** 小数を許可するか */
       decimal?: boolean;
+      /**
+       * 階ごとのワンタップ加算ボタン(例:消火器の10型=3単位)。押すとその階の値に add を足す。
+       * 値は合計の数値のまま保存する(ボタンごとの本数は保存しない)
+       */
+      increments?: { label: string; add: number }[];
     };
 
 /** 階の識別子:地上は "1","2"…、地下は "B1","B2"… */

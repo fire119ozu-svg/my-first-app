@@ -7,7 +7,7 @@ import { Header, HeaderLink } from '../components/Header';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
 import { instructionFor } from '../data/instructions';
 import { groupByCategory } from '../logic/extractChecklist';
-import { asPerFloor, asText, floorKeys, floorLabel, sumPerFloor } from '../logic/floors';
+import { addToValue, asPerFloor, asText, floorKeys, floorLabel, sumPerFloor } from '../logic/floors';
 import { getUsageInfo } from '../data/usageCategories';
 import {
   addEntryPhoto,
@@ -555,19 +555,38 @@ function ItemField(props: {
       ) : (
         <div className="floor-grid">
           {floors.map((f) => (
-            <label key={f} className="floor-row">
-              <span className="floor-name">{floorLabel(f)}</span>
-              <input
-                type="text"
-                inputMode={def.decimal ? 'decimal' : 'numeric'}
-                className="item-field-input num"
-                value={perFloor[f] ?? ''}
-                disabled={readOnly}
-                aria-label={`${floorLabel(f)}の${def.label}`}
-                onChange={(e) => onChange({ ...perFloor, [f]: e.target.value })}
-              />
-              <span className="unit">{def.unit}</span>
-            </label>
+            <div key={f} className="floor-item">
+              <label className="floor-row">
+                <span className="floor-name">{floorLabel(f)}</span>
+                <input
+                  type="text"
+                  inputMode={def.decimal ? 'decimal' : 'numeric'}
+                  className="item-field-input num"
+                  value={perFloor[f] ?? ''}
+                  disabled={readOnly}
+                  aria-label={`${floorLabel(f)}の${def.label}`}
+                  onChange={(e) => onChange({ ...perFloor, [f]: e.target.value })}
+                />
+                <span className="unit">{def.unit}</span>
+              </label>
+              {def.increments && (
+                <div className="increment-buttons">
+                  {def.increments.map((inc) => (
+                    <button
+                      key={inc.label}
+                      type="button"
+                      className="increment-btn"
+                      disabled={readOnly}
+                      aria-label={`${floorLabel(f)}に${inc.label}を追加(${inc.add}${def.unit})`}
+                      onClick={() => onChange({ ...perFloor, [f]: addToValue(perFloor[f], inc.add) })}
+                    >
+                      {inc.label}
+                      <small>+{inc.add}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           ))}
         </div>
       )}

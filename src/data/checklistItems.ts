@@ -247,7 +247,19 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     severity: 'high',
     note: '地階・無窓階・3階以上の階は床面積50㎡以上で設置が必要(階ごとに判定)。3項は火を使用する設備器具があれば面積によらず必要。',
     fields: [
-      { key: 'abilityUnits', kind: 'perFloorNumber', label: '設置能力単位(階ごと)', unit: '単位', decimal: true },
+      {
+        key: 'abilityUnits',
+        kind: 'perFloorNumber',
+        label: '設置能力単位(階ごと)',
+        unit: '単位',
+        decimal: true,
+        // 消火器の型ごとの能力単位(利用者の指示:10型=3、6型=2、4型=1)
+        increments: [
+          { label: '10型', add: 3 },
+          { label: '6型', add: 2 },
+          { label: '4型', add: 1 },
+        ],
+      },
     ],
   },
   {
