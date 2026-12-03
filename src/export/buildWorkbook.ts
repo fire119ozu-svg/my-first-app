@@ -12,6 +12,7 @@
  *   4. 写真           … 添付写真がある場合のみ(増改築・項目ごとに画像を貼り付け)
  *   5. 対象物情報     … 入力した対象物情報と届出状況
  */
+import { addLedgerSheets } from './ledger/ledger';
 import type ExcelJS from 'exceljs';
 import { addGuidanceSheet, addImprovementSheet, addNoticeSheet, collectFindings } from './officialForms';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
@@ -783,6 +784,8 @@ export function buildWorkbook(ExcelJSLib: typeof ExcelJS, c: InspectionCase, opt
   addPerFloorSheet(wb, ctx);
   addPhotoSheet(wb, ctx);
   addBuildingSheet(wb, ctx);
+  // 防火対象物台帳(台帳表〜テナント台帳)
+  addLedgerSheets(wb, c);
   addViews(wb);
   return wb;
 }
