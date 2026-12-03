@@ -15,7 +15,7 @@ import { instructionFor } from '../data/instructions';
 import { buildingName, checklistOf, entryKey, formatInspector } from '../logic/inspectionCase';
 import type { BuildingInfo, ChecklistItem, InspectionCase, PersonInfo } from '../types/inspection';
 import { estimateLines } from './format';
-import { formatCitation, stationOf, toOfficialDigits, toWareki } from './officialFormat';
+import { formatCitation, formatPhone, stationOf, toOfficialDigits, toWareki } from './officialFormat';
 
 type Worksheet = ExcelJS.Worksheet;
 
@@ -240,7 +240,7 @@ export function addNoticeSheet(
   // 問い合わせ先・受領欄
   // 「(注) お問い合わせ先」は枠の左上、消防署名・TELは枠の中央に配置する(枠は1つ)
   put(ws, 22, 1, 22, 5, '(注)　お問い合わせ先', { valign: 'top', indent: 1 });
-  put(ws, 23, 1, 24, 5, `${station}\nＴＥＬ　${c.office?.phone ?? ''}`, { align: 'center', valign: 'middle' });
+  put(ws, 23, 1, 24, 5, `${station}\nＴＥＬ　${formatPhone(c.office?.phone ?? '')}`, { align: 'center', valign: 'middle' });
   box(ws, 22, 1, 24, 5, line);
   put(ws, 22, 6, 22, 7, '受領年月日', { align: 'center', border: true, line });
   put(ws, 22, 8, 22, 10, '年　　月　　日', { align: 'right', border: true, indent: 1, line });

@@ -18,7 +18,7 @@ const meta = {
     { rank: '消防司令補', name: '消防太郎' },
     { rank: '消防士', name: '山田' },
   ],
-  office: { department: '高知市中央消防署特別消防第1係', phone: '088-000-0000' },
+  office: { department: '高知市中央消防署特別消防第1係', phone: '0888560000' },
 };
 const a = makeBuilding({ id: 'a', label: '本館', usage: '3ロ', totalFloorArea: 600, floorsAbove: 3, capacity: 150, facilities: ['kitchen'] });
 const b = makeBuilding({ id: 'b', label: '倉庫棟', usage: '14', totalFloorArea: 600, floorsAbove: 1, capacity: 5 });
@@ -128,7 +128,7 @@ describe('official forms', () => {
     expect(t).toContain('立会者　〇〇株式会社 総務部 土佐花子　様');
     expect(all).toContain('別紙のとおり火災予防上の不備事項があるので、是正するよう指導します。');
     expect(all).toContain('高知市中央消防署に提出してください。');
-    expect(all).toContain('ＴＥＬ　088-000-0000');
+    expect(all).toContain('ＴＥＬ　088-856-0000'); // ハイフン無しで入力してもハイフンを入れる
   });
 
   it('numbers findings across buildings and writes the guidance (様式第5号)', async () => {
