@@ -444,7 +444,15 @@ function perFloorColumns(ctx: Ctx, building: BuildingInfo) {
           total: sumPerFloor(value, floors).total as number | null,
         })),
     );
-  return { floors, columns: [...floorArea, ...capacity, ...fields] };
+  const parts = building.floorCapacityParts ?? {};
+  const partColumns = Object.keys(parts).length
+    ? (['staff', 'other'] as const).map((k) => ({
+        title: k === 'staff' ? '収容人員の内訳\n従業者等(人)' : '収容人員の内訳\nその他(㎡割)(人)',
+        value: (f: FloorKey): number | string | null => (parts[f] ? (parts[f][k] ?? 0) : null),
+        total: Object.values(parts).reduce((a, p) => a + (p[k] ?? 0), 0) as number | null,
+      }))
+    : [];
+  return { floors, columns: [...floorArea, ...capacity, ...partColumns, ...fields] };
 }
 
 function addPerFloorSheet(wb: Workbook, ctx: Ctx) {
@@ -517,12 +525,18 @@ function formatOpeningRecord(rec: OpeningFloorRecord): string {
   return [head, ...lines, ...(rec.memo ? [`メモ:${rec.memo}`] : [])].join('\n');
 }
 
+/** 収容人員の内訳の表記(例:「(従業者等10・その他30)」。内訳が無ければ空) */
+function partsText(p: { staff?: number; other?: number } | undefined): string {
+  if (!p || (p.staff === undefined && p.other === undefined)) return '';
+  return `(従業者等${p.staff ?? 0}・その他${p.other ?? 0})`;
+}
+
 function buildingRows(b: BuildingInfo): [string, string][] {
   const yesNo = (v: boolean) => (v ? 'あり' : 'なし');
   const floorCaps = floorKeys(b)
     .filter((f) => b.floorCapacities[f] !== undefined)
     .reverse()
-    .map((f) => `${floorLabel(f)} ${b.floorCapacities[f]}人`)
+    .map((f) => `${floorLabel(f)} ${b.floorCapacities[f]}人${partsText(b.floorCapacityParts?.[f])}`)
     .join('、');
   const areas = b.floorAreas ?? {};
   const floorAreas = floorKeys(b)
@@ -546,7 +560,7 @@ function buildingRows(b: BuildingInfo): [string, string][] {
         t.usage ? formatUsage({ ...b, usage: t.usage, subUsages: [] }) : '用途未入力',
         t.floor ? floorLabel(t.floor) : '階未設定',
         t.area !== undefined ? `${t.area.toLocaleString('ja-JP')}㎡` : '',
-        t.capacity !== undefined ? `${t.capacity}人` : '',
+        t.capacity !== undefined ? `${t.capacity}人${partsText(t)}` : '',
       ]
         .filter(Boolean)
         .join(' / '),

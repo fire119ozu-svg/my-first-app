@@ -143,8 +143,18 @@ export interface Tenant {
   floor: FloorKey | '';
   /** 床面積(㎡) */
   area?: number;
-  /** 収容人員 */
+  /** 収容人員(従業者等とその他の合計。内訳が無い以前のデータは合計のみ) */
   capacity?: number;
+  /** 収容人員の内訳:従業者等(人) */
+  staff?: number;
+  /** 収容人員の内訳:その他(床面積による算定=㎡割、客席・利用者など)(人) */
+  other?: number;
+}
+
+/** 収容人員の内訳(従業者等・その他(㎡割))。片方だけの入力もある */
+export interface CapacityParts {
+  staff?: number;
+  other?: number;
 }
 
 /**
@@ -176,6 +186,11 @@ export interface BuildingInfo {
   capacity: number;
   /** 階ごとの収容人員(16項ではテナントの収容人員を階ごとに合計したもの) */
   floorCapacities: Record<FloorKey, number>;
+  /**
+   * 階ごとの収容人員の内訳(従業者等・その他(㎡割))。内訳を入力した階のみ(以前のデータは無い)。
+   * 16項はテナントの内訳を階ごとに合計したもの
+   */
+  floorCapacityParts?: Record<FloorKey, CapacityParts>;
   /**
    * 主要構造部・内装(屋内消火栓設備の基準面積の緩和:令第11条第2項)。未選択は undefined(緩和なし)
    */

@@ -4,12 +4,14 @@
  * - 敷地(名称・所在地・代表者・立会者)は案件で1つ
  * - 棟ごとに用途・規模・設備等を入力する
  * - 収容人員は階ごとに入力し、合計を算出する。16項はテナントごとに入力し、階ごとに自動で合計する
+ *   (従業者等・その他(㎡割)に分けて入力し、その和を収容人員とする。内訳の無い以前のデータは合計のまま使う)
  * - 床面積は階ごと(地階を含む)に入力でき、1階でも入力すると延べ面積はその合計になる(未入力なら延べ面積を直接入力)
  *
  * 数値欄は入力途中の空欄を許すため文字列で保持し、検証時に変換する。
  */
 import type {
   BuildingInfo,
+  CapacityParts,
   FloorKey,
   PersonInfo,
   RenovationInfo,
@@ -82,7 +84,15 @@ export function validateSiteForm(form: SiteFormState): { site: SiteInfo | null; 
 export type RenovationForm = Omit<RenovationInfo, 'area'> & { area: string };
 
 /** テナントの入力状態 */
-export type TenantForm = Omit<Tenant, 'area' | 'capacity'> & { area: string; capacity: string };
+export type TenantForm = Omit<Tenant, 'area' | 'capacity' | 'staff' | 'other'> & {
+  area: string;
+  /** 内訳の無い以前のデータの収容人員(内訳を入力するとそちらを使う) */
+  capacity: string;
+  /** 従業者等 */
+  staff: string;
+  /** その他(㎡割) */
+  other: string;
+};
 
 export const SCALE_FIELDS = ['totalFloorArea', 'floorsAbove', 'floorsBelow'] as const;
 export type ScaleField = (typeof SCALE_FIELDS)[number];
@@ -94,8 +104,12 @@ export type BuildingFormState = Omit<
   usage: UsageCategory | '';
   renovation: RenovationForm;
   tenants: TenantForm[];
-  /** 階ごとの収容人員(16項以外) */
+  /** 階ごとの収容人員(16項以外)。内訳(floorStaff・floorOther)の無い以前のデータの合計 */
   floorCapacities: Record<FloorKey, string>;
+  /** 階ごとの収容人員の内訳:従業者等(16項以外) */
+  floorStaff: Record<FloorKey, string>;
+  /** 階ごとの収容人員の内訳:その他(㎡割)(16項以外) */
+  floorOther: Record<FloorKey, string>;
   /** 各階の床面積(㎡、地階を含む。任意) */
   floorAreas: Record<FloorKey, string>;
   /** 有効開口部の記録(階ごと) */
@@ -119,7 +133,7 @@ export function emptyRenovation(): RenovationForm {
 }
 
 export function emptyTenant(): TenantForm {
-  return { id: newId(), name: '', usage: '', floor: '', area: '', capacity: '' };
+  return { id: newId(), name: '', usage: '', floor: '', area: '', capacity: '', staff: '', other: '' };
 }
 
 export function emptyBuildingForm(id = newId()): BuildingFormState {
@@ -134,6 +148,8 @@ export function emptyBuildingForm(id = newId()): BuildingFormState {
     floorsAbove: '',
     floorsBelow: '0',
     floorCapacities: {},
+    floorStaff: {},
+    floorOther: {},
     floorAreas: {},
     capacityFallback: null,
     isHighRise: false,
@@ -149,15 +165,39 @@ export function emptyBuildingForm(id = newId()): BuildingFormState {
 
 const str = (n: number | undefined) => (n === undefined ? '' : String(n));
 
+function partsOf(parts: Record<FloorKey, CapacityParts> | undefined, key: keyof CapacityParts): Record<FloorKey, string> {
+  return Object.fromEntries(
+    Object.entries(parts ?? {})
+      .filter(([, p]) => p[key] !== undefined)
+      .map(([f, p]) => [f, String(p[key])]),
+  );
+}
+
 export function toBuildingForm(b: BuildingInfo): BuildingFormState {
   const entered = Object.keys(b.floorCapacities).length > 0 || b.tenants.some((t) => t.capacity !== undefined);
   return {
     ...b,
     renovation: b.renovation ? { ...b.renovation, area: str(b.renovation.area) } : emptyRenovation(),
-    tenants: b.tenants.map((t) => ({ ...t, area: str(t.area), capacity: str(t.capacity) })),
+    tenants: b.tenants.map((t) => {
+      const hasParts = t.staff !== undefined || t.other !== undefined;
+      return {
+        ...t,
+        area: str(t.area),
+        capacity: hasParts ? '' : str(t.capacity),
+        staff: str(t.staff),
+        other: str(t.other),
+      };
+    }),
+    // 内訳のある階は内訳を、無い階(以前のデータ)は合計を入れる
     floorCapacities: isCompositeUsage(b.usage)
       ? {}
-      : Object.fromEntries(Object.entries(b.floorCapacities).map(([k, v]) => [k, String(v)])),
+      : Object.fromEntries(
+          Object.entries(b.floorCapacities)
+            .filter(([k]) => !b.floorCapacityParts?.[k])
+            .map(([k, v]) => [k, String(v)]),
+        ),
+    floorStaff: isCompositeUsage(b.usage) ? {} : partsOf(b.floorCapacityParts, 'staff'),
+    floorOther: isCompositeUsage(b.usage) ? {} : partsOf(b.floorCapacityParts, 'other'),
     capacityFallback: entered ? null : b.capacity,
     floorAreas: Object.fromEntries(Object.entries(b.floorAreas ?? {}).map(([k, v]) => [k, String(v)])),
     openingRecords: toOpeningRecordForms(b.openingRecords ?? []),
@@ -211,9 +251,42 @@ export function summarizeFloorArea(form: Pick<BuildingFormState, 'floorsAbove' |
   return { byFloor, total: Object.keys(byFloor).length ? Math.round(sum * 100) / 100 : null };
 }
 
+/** 収容人員の1件分(階またはテナント)の読み取り結果 */
+export interface CapacityReading {
+  /** 人数(内訳の和、内訳が無ければ以前のデータの合計。未入力は null) */
+  total: number | null;
+  /** 内訳(内訳を入力した場合のみ) */
+  parts: CapacityParts | null;
+  /** 整数として読めない入力がある */
+  invalid: boolean;
+}
+
+/** 従業者等・その他(㎡割)の入力から人数を求める。どちらも空欄なら以前のデータの合計(legacy)を使う */
+export function readCapacity(staff: string, other: string, legacy = ''): CapacityReading {
+  const s = parseCount(staff);
+  const o = parseCount(other);
+  if (s === undefined || o === undefined) return { total: null, parts: null, invalid: true };
+  if (s !== null || o !== null) {
+    return {
+      total: (s ?? 0) + (o ?? 0),
+      parts: { ...(s !== null ? { staff: s } : {}), ...(o !== null ? { other: o } : {}) },
+      invalid: false,
+    };
+  }
+  const l = parseCount(legacy);
+  return { total: typeof l === 'number' ? l : null, parts: null, invalid: l === undefined };
+}
+
+const addParts = (a: CapacityParts | undefined, b: CapacityParts): CapacityParts => ({
+  ...(a?.staff !== undefined || b.staff !== undefined ? { staff: (a?.staff ?? 0) + (b.staff ?? 0) } : {}),
+  ...(a?.other !== undefined || b.other !== undefined ? { other: (a?.other ?? 0) + (b.other ?? 0) } : {}),
+});
+
 export interface CapacitySummary {
   /** 階ごとの人数(入力のあった階のみ) */
   byFloor: Record<FloorKey, number>;
+  /** 階ごとの内訳(その階の入力がすべて内訳つきの階のみ) */
+  partsByFloor: Record<FloorKey, CapacityParts>;
   /** 合計(何も入力が無い場合は移行データの合計、それも無ければ null) */
   total: number | null;
   /** 階が未設定のテナントの人数 */
@@ -226,32 +299,37 @@ export interface CapacitySummary {
  */
 export function summarizeCapacity(form: BuildingFormState): CapacitySummary {
   const byFloor: Record<FloorKey, number> = {};
+  const partsByFloor: Record<FloorKey, CapacityParts> = {};
+  /** 内訳の無い入力があった階(その階の内訳は出さない) */
+  const noParts = new Set<FloorKey>();
   let sum = 0;
   let entered = false;
   let unassigned = 0;
-  if (form.usage && isCompositeUsage(form.usage)) {
-    for (const t of form.tenants) {
-      const v = parseCount(t.capacity);
-      if (typeof v !== 'number') continue;
-      entered = true;
-      sum += v;
-      if (t.floor) byFloor[t.floor] = (byFloor[t.floor] ?? 0) + v;
-      else unassigned += v;
+  const add = (f: FloorKey | '', r: CapacityReading) => {
+    if (r.total === null) return;
+    entered = true;
+    sum += r.total;
+    if (!f) {
+      unassigned += r.total;
+      return;
     }
+    byFloor[f] = (byFloor[f] ?? 0) + r.total;
+    if (r.parts) partsByFloor[f] = addParts(partsByFloor[f], r.parts);
+    else noParts.add(f);
+  };
+  if (form.usage && isCompositeUsage(form.usage)) {
+    for (const t of form.tenants) add(t.floor, readCapacity(t.staff ?? '', t.other ?? '', t.capacity));
   } else {
     for (const f of formFloorKeys(form)) {
-      const v = parseCount(form.floorCapacities[f] ?? '');
-      if (typeof v !== 'number') continue;
-      entered = true;
-      sum += v;
-      byFloor[f] = v;
+      add(f, readCapacity(form.floorStaff?.[f] ?? '', form.floorOther?.[f] ?? '', form.floorCapacities[f] ?? ''));
     }
   }
-  return { byFloor, total: entered ? sum : form.capacityFallback, unassigned };
+  for (const f of noParts) delete partsByFloor[f];
+  return { byFloor, partsByFloor, total: entered ? sum : form.capacityFallback, unassigned };
 }
 
 function tenantHasInput(t: TenantForm): boolean {
-  return !!(t.name.trim() || t.usage || t.floor || t.area.trim() || t.capacity.trim());
+  return !!(t.name.trim() || t.usage || t.floor || t.area.trim() || t.capacity.trim() || t.staff?.trim() || t.other?.trim());
 }
 
 export function validateBuildingForm(form: BuildingFormState): {
@@ -283,15 +361,16 @@ export function validateBuildingForm(form: BuildingFormState): {
       if (t.floor && floors.length && !floors.includes(t.floor)) errors[`tenant:${t.id}:floor`] = '階を選び直してください';
       const area = t.area.trim() ? parseNumber(t.area) : undefined;
       if (area === null) errors[`tenant:${t.id}:area`] = '床面積を数値で入力してください';
-      const cap = parseCount(t.capacity);
-      if (cap === undefined) errors[`tenant:${t.id}:capacity`] = '収容人員を整数で入力してください';
+      const cap = readCapacity(t.staff ?? '', t.other ?? '', t.capacity);
+      if (cap.invalid) errors[`tenant:${t.id}:capacity`] = '収容人員(従業者等・その他)を整数で入力してください';
       tenants.push({
         id: t.id,
         name: t.name.trim(),
         usage: t.usage,
         floor: t.floor,
         ...(typeof area === 'number' ? { area } : {}),
-        ...(typeof cap === 'number' ? { capacity: cap } : {}),
+        ...(cap.total !== null ? { capacity: cap.total } : {}),
+        ...(cap.parts ?? {}),
       });
     }
     if (!tenants.some((t) => t.usage)) errors.tenants = 'テナントを1件以上入力し、用途を選択してください';
@@ -302,8 +381,8 @@ export function validateBuildingForm(form: BuildingFormState): {
   }
   if (!composite) {
     for (const f of floors) {
-      if (parseCount(form.floorCapacities[f] ?? '') === undefined) {
-        errors[`floor:${f}`] = `${floorLabel(f)}の収容人員を整数で入力してください`;
+      if (readCapacity(form.floorStaff?.[f] ?? '', form.floorOther?.[f] ?? '', form.floorCapacities[f] ?? '').invalid) {
+        errors[`floor:${f}`] = `${floorLabel(f)}の収容人員(従業者等・その他)を整数で入力してください`;
       }
     }
   }
@@ -329,8 +408,10 @@ export function validateBuildingForm(form: BuildingFormState): {
 
   if (Object.keys(errors).length > 0 || !form.usage || summary.total === null) return { building: null, errors };
 
-  const { capacityFallback: _fallback, ...rest } = form;
+  const { capacityFallback: _fallback, floorStaff: _staff, floorOther: _other, ...rest } = form;
   void _fallback;
+  void _staff;
+  void _other;
   return {
     building: {
       ...rest,
@@ -342,6 +423,7 @@ export function validateBuildingForm(form: BuildingFormState): {
       tenants: composite ? tenants : [],
       capacity: summary.total,
       floorCapacities: summary.byFloor,
+      ...(Object.keys(summary.partsByFloor).length ? { floorCapacityParts: summary.partsByFloor } : {}),
       floorAreas: areas.byFloor,
       openingRecords: openings.records,
       ...nums,

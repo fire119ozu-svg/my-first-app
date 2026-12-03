@@ -269,6 +269,31 @@ describe('防火対象物台帳', () => {
     expect(v(wb.getWorksheet('新検査項目・法令(裏)')!, 'Q15')).toBe('△'); // 倉庫棟の消火器(設置済み)が否
   });
 
+  it('収容人員の内訳(従業者等・その他(㎡割))を台帳表・棟別・テナント台帳に書く', async () => {
+    const b = building({
+      usage: '15', subUsages: [], floorsAbove: 2, floorsBelow: 0, capacity: 45,
+      floorCapacities: { '1': 40, '2': 5 },
+      floorCapacityParts: { '1': { staff: 10, other: 30 }, '2': { staff: 5 } },
+      tenants: [],
+    });
+    const wb = await build(makeCase(b));
+    const front = wb.getWorksheet('台帳表（防火）')!;
+    expect([v(front, 'AB41'), v(front, 'AF41'), v(front, 'AJ41')]).toEqual([45, 15, 30]);
+    const tb = wb.getWorksheet('棟別 表')!;
+    expect([v(tb, 'G29'), v(tb, 'G31'), v(tb, 'I29'), v(tb, 'I31')]).toEqual([10, 30, 5, 0]);
+
+    // 16項のテナント:内訳は従業員等(上段)・その他(下段)、内訳の無い以前のデータは備考に合計
+    const t16 = building({
+      tenants: [
+        { id: 'x', name: '喫茶', usage: '3ロ', floor: '1', capacity: 45, staff: 5, other: 40 },
+        { id: 'y', name: '事務所', usage: '15', floor: '2', capacity: 20 },
+      ],
+    });
+    const tw = (await build(makeCase(t16))).getWorksheet('テナント台帳')!;
+    expect([v(tw, 'F5'), v(tw, 'F6'), v(tw, 'I5')]).toEqual([5, 40, null]);
+    expect([v(tw, 'F7'), v(tw, 'I7')]).toEqual([null, '収容人員 20人']);
+  });
+
   it('テナント台帳は1枚15件、超えたら2枚目へ', async () => {
     const wb = await build(makeCase(building({ tenants: tenants(16) })));
     const sheets = wb.worksheets.filter((w) => w.name.startsWith('テナント台帳'));

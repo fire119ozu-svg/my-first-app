@@ -102,7 +102,7 @@ function fromLegacyDraft(raw: string): Draft {
     ...blank,
     ...Object.fromEntries(Object.entries(f).filter(([k]) => LEGACY_BUILDING_FIELDS.includes(k))),
     renovation: { ...blank.renovation, ...f.renovation },
-    tenants: (legacy?.tenants ?? []).map((t) => ({ ...t, area: '', capacity: '' })),
+    tenants: (legacy?.tenants ?? []).map((t) => ({ ...t, area: '', capacity: '', staff: '', other: '' })),
     capacityFallback: f.capacity && Number.isInteger(capacity) ? capacity : null,
   };
   const saved = d.meta?.inspectors;
@@ -125,6 +125,8 @@ function fromDraftBuilding(b: BuildingFormState): BuildingFormState {
   const f = { ...emptyBuildingForm(b.id), ...b };
   return {
     ...f,
+    // 収容人員の内訳(従業者等・その他)が無い以前の下書きは空欄で補う
+    tenants: f.tenants.map((t) => ({ ...t, staff: t.staff ?? '', other: t.other ?? '' })),
     openingRecords: f.openingRecords.map((r) => ({
       ...r,
       photoIds: r.photoIds ?? [],
