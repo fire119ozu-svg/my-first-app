@@ -107,6 +107,15 @@ describe('防火対象物台帳', () => {
     expect(checked).toBeGreaterThan(100);
   });
 
+  it('文字ごとの字体は原本のとおり(検査項目の○は16pt、狭い欄の縦書きは小さく)', async () => {
+    const ws = (await build(makeCase())).getWorksheet('新検査項目・条例(表)')!;
+    const rich = (addr: string) =>
+      (v(ws, addr) as ExcelJS.CellRichTextValue).richText.map((t) => [t.text, t.font?.size]);
+    expect(rich('H3')).toEqual([['○', 16], ['　火災予防上安全な位置･距離', 9]]);
+    expect(rich('B8')).toEqual([['設備\nサウナ\n乾燥・', 8], ['\n③', 10]]);
+    expect(rich('B11')).toEqual([['設備\n給湯湯沸', 9], ['\n④', 10]]);
+  });
+
   it('印刷範囲は枠だけ(枠の外の空の結合を含めると1ページに合わせるときに縮む)', async () => {
     const wb = await build(makeCase());
     const area = (n: string) => wb.getWorksheet(n)!.pageSetup.printArea;
