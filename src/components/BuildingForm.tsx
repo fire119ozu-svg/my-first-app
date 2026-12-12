@@ -10,6 +10,7 @@ import {
   type RenovationForm,
 } from '../logic/buildingForm';
 import { isCompositeUsage } from '../logic/extractChecklist';
+import { parseNumber } from '../logic/number';
 import { renovationPhotoKey } from '../logic/inspectionCase';
 import { floorLabel } from '../logic/floors';
 import { windowlessFloors, type OpeningRecordForm } from '../logic/openings';
@@ -32,10 +33,12 @@ interface Props {
   photos: FormPhotoHandlers;
   /** 棟の見出し(例:A棟) */
   title: string;
+  /** 各種届出の状況を入力するか(1棟目のみ。2棟目以降は入力不要:利用者の指示 2026年12月12日) */
+  showNotifications?: boolean;
 }
 
 /** 1棟ぶんの入力(用途・増改築・規模・構造・設備・届出) */
-export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
+export function BuildingForm({ form, errors, onChange, photos, title, showNotifications = true }: Props) {
   const set = <K extends keyof BuildingFormState>(key: K, value: BuildingFormState[K]) =>
     onChange({ ...form, [key]: value });
   const reno = form.renovation;
@@ -138,7 +141,29 @@ export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
           <NumberInput label="地上階数" unit="階" value={form.floorsAbove} error={errors.floorsAbove} onChange={(v) => set('floorsAbove', v)} />
           <NumberInput label="地下階数" unit="階" value={form.floorsBelow} error={errors.floorsBelow} onChange={(v) => set('floorsBelow', v)} />
         </div>
-        <FloorAreaInput floors={floors} values={form.floorAreas} errors={errors} total={areas.total} onChange={(v) => set('floorAreas', v)} />
+        <NumberInput
+          label="最高高さ"
+          unit="m"
+          decimal
+          optional
+          hint="台帳の棟別「最高高さ」に書きます(未入力でも保存できます)"
+          value={form.height}
+          error={errors.height}
+          onChange={(height) => {
+            // 31mを超える高さを入力したら「高層建築物」を自動でオン(オフは手動のみ。利用者の指示:2026年12月12日)
+            const h = parseNumber(height);
+            onChange({ ...form, height, isHighRise: form.isHighRise || (h !== null && h > 31) });
+          }}
+        />
+        <FloorAreaInput
+          floors={floors}
+          values={form.floorAreas}
+          uses={form.floorUses}
+          errors={errors}
+          total={areas.total}
+          onChange={(v) => set('floorAreas', v)}
+          onUsesChange={(v) => set('floorUses', v)}
+        />
         {composite ? (
           <TenantsInput
             tenants={form.tenants}
@@ -217,6 +242,7 @@ export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
         <ChipGroup ariaLabel="火気使用設備・危険物等" options={FACILITY_OPTIONS} selected={form.facilities} onChange={(v) => set('facilities', v)} />
       </Section>
 
+      {showNotifications && (
       <Section title="各種届出の状況">
         <ul className="notification-list">
           {NOTIFICATION_OPTIONS.map((n) => (
@@ -232,6 +258,7 @@ export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
           ))}
         </ul>
       </Section>
+      )}
     </form>
   );
 }

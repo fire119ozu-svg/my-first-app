@@ -10,6 +10,7 @@ import {
   toBuildingForm,
   validateBuildingForm,
   validateSiteForm,
+  capacityMissing,
   toSiteForm,
   type TenantForm, summarizeFloorArea } from './buildingForm';
 
@@ -81,9 +82,31 @@ describe('validateBuildingForm', () => {
     expect(building?.floorCapacities).toEqual({ '1': 20, '2': 20 });
   });
 
-  it('allows blank floors but requires at least one capacity', () => {
+  it('最高高さは任意(未入力はエラーにしない。全角も可、数値でなければエラー)', () => {
+    expect(validateBuildingForm(valid).errors.height).toBeUndefined();
+    expect(validateBuildingForm(valid).building).not.toHaveProperty('height');
+    const b = validateBuildingForm({ ...valid, height: '３２．５' }).building!;
+    expect(b.height).toBe(32.5);
+    expect(toBuildingForm(b).height).toBe('32.5');
+    expect(validateBuildingForm({ ...valid, height: 'abc' }).errors.height).toBeDefined();
+  });
+
+  it('各階の用途は入力のある階だけ保存し、開き直すと戻る', () => {
+    const { building } = validateBuildingForm({ ...valid, floorUses: { '1': ' 事務所 ', '2': '', '9': '倉庫' } });
+    expect(building?.floorUses).toEqual({ '1': '事務所' }); // 空欄と、階の一覧に無い階は保存しない
+    expect(toBuildingForm(building!).floorUses).toEqual({ '1': '事務所' });
+    expect(validateBuildingForm({ ...valid, floorUses: {} }).building).not.toHaveProperty('floorUses');
+  });
+
+  it('収容人員は任意(未入力は0人として保存し、画面で警告する)', () => {
     expect(validateBuildingForm({ ...valid, floorCapacities: { '1': '10' } }).building?.capacity).toBe(10);
-    expect(validateBuildingForm({ ...valid, floorCapacities: {} }).errors.capacity).toBeDefined();
+    const blank = validateBuildingForm({ ...valid, floorCapacities: {} });
+    expect(blank.errors.capacity).toBeUndefined();
+    expect(blank.building).toMatchObject({ capacity: 0, floorCapacities: {} });
+    expect(capacityMissing(blank.building!)).toBe(true);
+    expect(capacityMissing({ capacity: 10 })).toBe(false);
+    // 未入力で保存した棟を開き直しても「以前は合計のみ」の案内は出さない
+    expect(toBuildingForm(blank.building!).capacityFallback).toBeNull();
   });
 
   it('uses the migrated total until floors are entered', () => {

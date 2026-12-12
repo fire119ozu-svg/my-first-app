@@ -7,6 +7,7 @@ import { Header, HeaderLink } from '../components/Header';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
 import { instructionFor } from '../data/instructions';
 import { groupByCategory } from '../logic/extractChecklist';
+import { capacityMissing } from '../logic/buildingForm';
 import {
   addToValue,
   asPerFloor,
@@ -246,6 +247,12 @@ export function CheckScreen({ caseId }: { caseId: string }) {
             {photoError}
           </p>
         )}
+        {!readOnly && data.buildings.some(capacityMissing) && (
+          <p className="capacity-notice check-capacity-notice" role="status">
+            収容人員が未入力の{multi ? '棟があります' : '対象物です'}。聞き取ったら「編集」から入力してください(避難器具などの抽出・台帳に使います)。
+            {multi && `(${data.buildings.filter(capacityMissing).map((b) => buildingName(b, data.buildings.indexOf(b))).join('・')})`}
+          </p>
+        )}
         {saveState === 'error' && (
           <p className="error-banner">端末への保存に失敗しました。空き容量を確認してください。</p>
         )}
@@ -277,7 +284,7 @@ export function CheckScreen({ caseId }: { caseId: string }) {
           {usage.code}項 {usage.label}
           {building.subUsages.length > 0 && `(${building.subUsages.map((u) => `${u}項`).join('・')})`}・
           {building.totalFloorArea.toLocaleString('ja-JP')}㎡・地上{building.floorsAbove}階
-          {building.floorsBelow > 0 && `地下${building.floorsBelow}階`}・{building.capacity}人
+          {building.floorsBelow > 0 && `地下${building.floorsBelow}階`}・{capacityMissing(building) ? '収容人員未入力' : `${building.capacity}人`}
         </p>
 
         <div className="filter-bar">

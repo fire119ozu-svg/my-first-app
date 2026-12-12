@@ -1203,3 +1203,8 @@ fieldset.item-field > legend + * { clear: both; }
 }
 .install-badge.installed { background: #e7f4ec; color: var(--color-ok); }
 .install-badge.required { background: #fff4e0; color: var(--color-warn); }
+.check-capacity-notice { margin: 0 0 12px; }
+/* 階ごとの床面積の下に用途 */
+.floor-item { display: grid; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--color-border, #e5e5ea); }
+.floor-item:last-child { border-bottom: none; }
+.floor-use-label { font-size: 0.8rem; color: var(--color-muted, #6e6e73); text-align: right; padding-right: 4px; }
