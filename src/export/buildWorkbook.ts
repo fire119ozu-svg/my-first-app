@@ -560,6 +560,7 @@ function buildingRows(b: BuildingInfo): [string, string][] {
     ['延べ面積', `${b.totalFloorArea.toLocaleString('ja-JP')}㎡${floorAreas ? '(各階の床面積の合計)' : ''}`],
     ['地上階数', `${b.floorsAbove}階`],
     ['地下階数', `${b.floorsBelow}階`],
+    ...(b.height ? ([['最高高さ', `${b.height}m`]] as [string, string][]) : []),
     ...(floorAreas ? ([['階ごとの床面積', floorAreas]] as [string, string][]) : []),
     ...(floorUseText ? ([['階ごとの用途', floorUseText]] as [string, string][]) : []),
     ['収容人員', `${b.capacity}人`],

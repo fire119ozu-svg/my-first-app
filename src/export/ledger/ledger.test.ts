@@ -142,6 +142,13 @@ describe('防火対象物台帳', () => {
     expect(v(ws, 'A27')).toBe('統括防火・防災管理');
   });
 
+  it('棟別の最高高さ(入力があるときのみ数字を入れる)', async () => {
+    const ws = (await build(makeCase(building({ height: 32.5 })))).getWorksheet('棟別 表')!;
+    expect(v(ws, 'I1')).toBe('最高高さ　32.5ｍ');
+    const blank = (await build(makeCase())).getWorksheet('棟別 表')!;
+    expect(v(blank, 'I1')).toBe('最高高さ　　ｍ');
+  });
+
   it('棟別の用途は入力した各階の用途(未入力の階は16項ならテナントの用途)', async () => {
     const b = building({ floorUses: { B1: '駐車場', '2': '事務所' } });
     const ws = (await build(makeCase(b))).getWorksheet('棟別 表')!;

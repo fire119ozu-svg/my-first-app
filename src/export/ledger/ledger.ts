@@ -305,6 +305,8 @@ function addBuildingSheets(wb: ExcelJS.Workbook, c: InspectionCase, b: BuildingI
     // 見出し(棟番号・項・用途など)は1枚目のみ。続きの「棟別 裏」は階の欄だけ書く(記入例のとおり)
     if (p === 0) {
       circleText(ws, 1, 13, 2, 18, b.isHighRise ? '該' : '非');
+      // 最高高さ(入力があるときのみ。原本の「最高高さ　　ｍ」の空白に数字を入れる)
+      if (b.height) ws.getCell('I1').value = `最高高さ　${Math.round(b.height * 100) / 100}ｍ`;
       // 主要構造部:耐火構造(内装難燃)のときのみ「耐火」を丸で囲む(それ以外の区分は耐火・準耐火が分からない)
       if (b.structure === 'fireResistantFinish') circleText(ws, 17, 5, 18, 13, '耐火');
       putFit(ws, 'V1', String(index + 1).padStart(3, '0'), { horizontal: 'center' });

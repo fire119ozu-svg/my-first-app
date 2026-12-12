@@ -140,6 +140,16 @@ export function BuildingForm({ form, errors, onChange, photos, title, showNotifi
           <NumberInput label="地上階数" unit="階" value={form.floorsAbove} error={errors.floorsAbove} onChange={(v) => set('floorsAbove', v)} />
           <NumberInput label="地下階数" unit="階" value={form.floorsBelow} error={errors.floorsBelow} onChange={(v) => set('floorsBelow', v)} />
         </div>
+        <NumberInput
+          label="最高高さ"
+          unit="m"
+          decimal
+          optional
+          hint="台帳の棟別「最高高さ」に書きます(未入力でも保存できます)"
+          value={form.height}
+          error={errors.height}
+          onChange={(v) => set('height', v)}
+        />
         <FloorAreaInput
           floors={floors}
           values={form.floorAreas}

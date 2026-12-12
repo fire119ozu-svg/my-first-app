@@ -108,7 +108,7 @@ export type ScaleField = (typeof SCALE_FIELDS)[number];
 
 export type BuildingFormState = Omit<
   BuildingInfo,
-  ScaleField | 'usage' | 'renovation' | 'tenants' | 'capacity' | 'floorCapacities' | 'openingRecords' | 'floorAreas' | 'floorUses'
+  ScaleField | 'usage' | 'renovation' | 'tenants' | 'capacity' | 'floorCapacities' | 'openingRecords' | 'floorAreas' | 'floorUses' | 'height'
 > & {
   usage: UsageCategory | '';
   renovation: RenovationForm;
@@ -123,6 +123,8 @@ export type BuildingFormState = Omit<
   floorAreas: Record<FloorKey, string>;
   /** 各階の用途(任意・自由記入) */
   floorUses: Record<FloorKey, string>;
+  /** 最高高さ(m。任意。入力途中を許すため文字列) */
+  height: string;
   /** 有効開口部の記録(階ごと) */
   openingRecords: OpeningRecordForm[];
   /**
@@ -163,6 +165,7 @@ export function emptyBuildingForm(id = newId()): BuildingFormState {
     floorOther: {},
     floorAreas: {},
     floorUses: {},
+    height: '',
     capacityFallback: null,
     isHighRise: false,
     hasWindowlessFloor: false,
@@ -214,6 +217,7 @@ export function toBuildingForm(b: BuildingInfo): BuildingFormState {
     capacityFallback: entered || !(b.capacity > 0) ? null : b.capacity,
     floorAreas: Object.fromEntries(Object.entries(b.floorAreas ?? {}).map(([k, v]) => [k, String(v)])),
     floorUses: { ...(b.floorUses ?? {}) },
+    height: str(b.height),
     openingRecords: toOpeningRecordForms(b.openingRecords ?? []),
     totalFloorArea: String(b.totalFloorArea),
     floorsAbove: String(b.floorsAbove),
@@ -418,14 +422,19 @@ export function validateBuildingForm(form: BuildingFormState): {
   );
   Object.assign(errors, openings.errors);
 
+  // 最高高さ:任意(未入力はエラーにしない。数値でない入力のみエラー)
+  const heightText = (form.height ?? '').trim();
+  const height = heightText ? parseNumber(heightText) : undefined;
+  if (height === null || (height !== undefined && height <= 0)) errors.height = '最高高さを数値で入力してください';
   if (Object.keys(errors).length > 0 || !form.usage) return { building: null, errors };
 
   // 各階の用途:今の階の一覧にある階で、入力のあるものだけ
   const floorUses = Object.fromEntries(
     floors.map((f) => [f, (form.floorUses?.[f] ?? '').trim()] as const).filter(([, v]) => v),
   );
-  const { capacityFallback: _fallback, floorStaff: _staff, floorOther: _other, floorUses: _uses, ...rest } = form;
+  const { capacityFallback: _fallback, floorStaff: _staff, floorOther: _other, floorUses: _uses, height: _height, ...rest } = form;
   void _uses;
+  void _height;
   void _fallback;
   void _staff;
   void _other;
@@ -443,6 +452,7 @@ export function validateBuildingForm(form: BuildingFormState): {
       ...(Object.keys(summary.partsByFloor).length ? { floorCapacityParts: summary.partsByFloor } : {}),
       floorAreas: areas.byFloor,
       ...(Object.keys(floorUses).length ? { floorUses } : {}),
+      ...(height ? { height } : {}),
       openingRecords: openings.records,
       ...nums,
     },

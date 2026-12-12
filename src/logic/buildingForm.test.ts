@@ -82,6 +82,15 @@ describe('validateBuildingForm', () => {
     expect(building?.floorCapacities).toEqual({ '1': 20, '2': 20 });
   });
 
+  it('最高高さは任意(未入力はエラーにしない。全角も可、数値でなければエラー)', () => {
+    expect(validateBuildingForm(valid).errors.height).toBeUndefined();
+    expect(validateBuildingForm(valid).building).not.toHaveProperty('height');
+    const b = validateBuildingForm({ ...valid, height: '３２．５' }).building!;
+    expect(b.height).toBe(32.5);
+    expect(toBuildingForm(b).height).toBe('32.5');
+    expect(validateBuildingForm({ ...valid, height: 'abc' }).errors.height).toBeDefined();
+  });
+
   it('各階の用途は入力のある階だけ保存し、開き直すと戻る', () => {
     const { building } = validateBuildingForm({ ...valid, floorUses: { '1': ' 事務所 ', '2': '', '9': '倉庫' } });
     expect(building?.floorUses).toEqual({ '1': '事務所' }); // 空欄と、階の一覧に無い階は保存しない

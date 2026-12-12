@@ -180,6 +180,8 @@ export interface BuildingInfo {
   totalFloorArea: number;
   /** 各階の床面積(㎡、地階を含む。入力した階のみ) */
   floorAreas: Record<FloorKey, number>;
+  /** 建築物の最高高さ(m。任意。台帳の棟別「最高高さ」に書く。2026年12月12日、利用者の指示) */
+  height?: number;
   /** 各階の用途(任意・自由記入。例:事務所、倉庫。台帳の棟別の用途欄に書く。2026年12月12日、利用者の指示) */
   floorUses?: Record<FloorKey, string>;
   /** 地上階数 */
