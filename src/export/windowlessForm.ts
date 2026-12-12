@@ -11,7 +11,7 @@ import { floorLabel } from '../logic/floors';
 import { buildingName } from '../logic/inspectionCase';
 import { effectiveSize, isEffectiveOpening, isLargeOpening, isMeasured, judgeRecord, openingPlace } from '../logic/openings';
 import type { InspectionCase, OpeningFloorRecord, WindowOpening } from '../types/inspection';
-import { circleText } from './shapes';
+import { circleText, P_GOTHIC_NARROW } from './shapes';
 
 type Worksheet = ExcelJS.Worksheet;
 type Border = Partial<ExcelJS.Border>;
@@ -193,7 +193,7 @@ function addSheet(
   put(ws, 13, 18, 14, 22, '普通　・　無窓', { align: 'center' });
   put(ws, 13, 23, 14, 26, '普通　・　無窓', { align: 'center' });
   // 丸は※消防機関判定の欄に付ける(利用者の指示:2026年12月12日)
-  if (j.result) circleText(ws, 13, 23, 14, 26, j.result === 'normal' ? '普通' : '無窓');
+  if (j.result) circleText(ws, 13, 23, 14, 26, j.result === 'normal' ? '普通' : '無窓', P_GOTHIC_NARROW);
   for (const col of [6, 12, 17, 22]) for (let r = 11; r <= 14; r++) addBorder(ws, r, col, { right: thin });
   frame(ws, 11, 1, 14, 26, medium);
 

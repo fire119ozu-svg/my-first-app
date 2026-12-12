@@ -44,11 +44,17 @@ function rowPx(ws: Worksheet, r: number): number {
 }
 
 /** 全角を1、半角を0.5とした文字の幅 */
-function textEm(text: string): number {
+function textEm(text: string, narrow: Record<string, number> = {}): number {
   let em = 0;
-  for (const ch of text) em += /[\x20-\x7e｡-ﾟ]/.test(ch) ? 0.5 : 1;
+  for (const ch of text) em += narrow[ch] ?? (/[\x20-\x7e｡-ﾟ]/.test(ch) ? 0.5 : 1);
   return em;
 }
+
+/**
+ * ＭＳ Ｐゴシック(プロポーショナル)で全角より狭く表示される文字の幅(全角=1)。
+ * 普通階・無窓階算定書の「普通　・　無窓」を職場のPCの Excel で測った値(2026年12月12日)
+ */
+export const P_GOTHIC_NARROW: Record<string, number> = { '　': 0.7, '・': 0.7 };
 
 /** シートの左上からの位置(px)を、列・行とオフセットに直す */
 function toAnchor(ws: Worksheet, x: number, y: number): Anchor {
@@ -70,7 +76,16 @@ function toAnchor(ws: Worksheet, x: number, y: number): Anchor {
  * 結合範囲(r1,c1〜r2,c2)に書かれた文字のうち、target の部分を丸で囲む。
  * 文字は範囲の中央にそろえてある前提(左・右ぞろえにも対応)。target が見つからなければ何もしない。
  */
-export function circleText(ws: Worksheet, r1: number, c1: number, r2: number, c2: number, target: string) {
+export function circleText(
+  ws: Worksheet,
+  r1: number,
+  c1: number,
+  r2: number,
+  c2: number,
+  target: string,
+  /** 全角より狭い文字の幅(プロポーショナルの字体用。省略時はＭＳ 明朝=全角はすべて1) */
+  narrow: Record<string, number> = {},
+) {
   const cell = ws.getCell(r1, c1);
   const text = String(cell.value ?? '');
   const at = text.indexOf(target);
@@ -87,11 +102,11 @@ export function circleText(ws: Worksheet, r1: number, c1: number, r2: number, c2
   let height = 0;
   for (let r = r1; r <= r2; r++) height += rowPx(ws, r);
 
-  const textW = textEm(text) * em;
+  const textW = textEm(text, narrow) * em;
   const h = cell.alignment?.horizontal;
   const start = h === 'left' ? x0 + 3 : h === 'right' ? x0 + width - 3 - textW : x0 + (width - textW) / 2;
-  const tx = start + textEm(text.slice(0, at)) * em;
-  const tw = textEm(target) * em;
+  const tx = start + textEm(text.slice(0, at), narrow) * em;
+  const tw = textEm(target, narrow) * em;
 
   const w = tw + em * 0.6;
   const hh = Math.min(em * 1.35, height - 2);
