@@ -1208,3 +1208,7 @@ fieldset.item-field > legend + * { clear: both; }
 .floor-item { display: grid; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--color-border, #e5e5ea); }
 .floor-item:last-child { border-bottom: none; }
 .floor-use-label { font-size: 0.8rem; color: var(--color-muted, #6e6e73); text-align: right; padding-right: 4px; }
+
+/* 代表者・立会者の未入力の欄(エラーではなく、現場で確認する目印) */
+.person-field input.input-missing { background: #fff6c8; border-color: #d9b400; }
+.person-missing-note { margin: -2px 0 4px; color: #7a5d00; }

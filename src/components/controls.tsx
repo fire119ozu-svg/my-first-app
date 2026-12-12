@@ -173,16 +173,23 @@ export function PersonInput(props: {
   titlePlaceholder?: string;
   orgPlaceholder?: string;
   hint?: string;
+  /** 未入力の欄を黄色で示す(エラーにはしない。現場で確認するもの:利用者の指示) */
+  highlightEmpty?: boolean;
 }) {
   const id = useId();
+  const missing = (v: string | undefined) => (props.highlightEmpty && !(v ?? '').trim() ? 'input-missing' : undefined);
+  const allEmpty =
+    props.highlightEmpty && ![props.value.org, props.value.title, props.value.name].some((v) => (v ?? '').trim());
   return (
     <fieldset className="field person-field">
       <legend className="field-label">{props.label}</legend>
       {props.hint && <p className="field-hint person-hint">{props.hint}</p>}
+      {allEmpty && <p className="field-hint person-missing-note">未入力です(現場で確認して入力してください)</p>}
       <div className="person-org">
         <label htmlFor={`${id}-org`} className="sub-label">社名・所属</label>
         <input
           id={`${id}-org`}
+          className={missing(props.value.org)}
           type="text"
           value={props.value.org ?? ''}
           placeholder={props.orgPlaceholder ?? '例:○○株式会社'}
@@ -195,6 +202,7 @@ export function PersonInput(props: {
           <label htmlFor={`${id}-title`} className="sub-label">役職</label>
           <input
             id={`${id}-title`}
+            className={missing(props.value.title)}
             type="text"
             value={props.value.title}
             placeholder={props.titlePlaceholder}
@@ -206,6 +214,7 @@ export function PersonInput(props: {
           <label htmlFor={`${id}-name`} className="sub-label">氏名</label>
           <input
             id={`${id}-name`}
+            className={missing(props.value.name)}
             type="text"
             value={props.value.name}
             aria-label={`${props.label}の氏名`}

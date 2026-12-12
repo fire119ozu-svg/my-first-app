@@ -46,6 +46,14 @@ describe('validateSiteForm', () => {
     expect(toSiteForm({ name: 'a', address: '', siteArea: 800 }).siteArea).toBe('800');
     expect(toSiteForm({ name: 'a', address: '' }).siteArea).toBe('');
   });
+
+  it('相手方の電話番号・緊急連絡先は任意(空欄は保存しない)', () => {
+    const base = { ...emptySiteForm(), name: '○○ビル' };
+    const site = validateSiteForm({ ...base, phone: ' 0888569902 ', emergencyPhone: '' }).site!;
+    expect(site.phone).toBe('0888569902');
+    expect(site).not.toHaveProperty('emergencyPhone');
+    expect(toSiteForm({ name: 'a', address: '', emergencyPhone: '09012345678' })).toMatchObject({ phone: '', emergencyPhone: '09012345678' });
+  });
 });
 
 describe('validateBuildingForm', () => {
