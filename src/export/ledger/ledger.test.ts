@@ -157,11 +157,19 @@ describe('防火対象物台帳', () => {
     expect(v(ws, 'I25')).toBe('3項ロ'); // 1階はテナントの用途のまま
   });
 
+  it('台帳表の夜間等連絡氏名・TELに相手方の電話番号と緊急連絡先(ハイフンを入れる)', async () => {
+    const c = makeCase();
+    c.site = { ...c.site, phone: '0888569902', emergencyPhone: '09012345678' };
+    const ws = (await build(c)).getWorksheet('台帳表（防火）')!;
+    expect(v(ws, 'Y5')).toBe('TEL 088-856-9902\n緊急 090-1234-5678');
+  });
+
   it('台帳表に敷地と棟の概要を書く', async () => {
     const ws = (await build(makeCase())).getWorksheet('台帳表（防火）')!;
     expect(v(ws, 'F3')).toBe('尾張ビル');
     expect(v(ws, 'Y3')).toBe('高知市本町1丁目2番3号');
     expect(v(ws, 'AE11')).toBe(1234.5);
+    expect(v(ws, 'Y5')).toBeNull();
     // 棟別概要表は中央ぞろえ、延べ面積は高さのみ中央で右寄せ
     expect(ws.getCell('C41').alignment).toMatchObject({ horizontal: 'center', vertical: 'middle' });
     expect(ws.getCell('AB41').alignment).toMatchObject({ horizontal: 'center', vertical: 'middle' });

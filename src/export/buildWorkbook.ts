@@ -30,6 +30,7 @@ import {
   openingPlace,
 } from '../logic/openings';
 import type { BuildingInfo, ChecklistItem, CheckResult, FloorKey, InspectionCase, OpeningFloorRecord } from '../types/inspection';
+import { formatPhone } from './officialFormat';
 import {
   estimateLines,
   formatEquipment,
@@ -626,6 +627,8 @@ function addBuildingSheet(wb: Workbook, ctx: Ctx) {
       ['立会者 社名・所属', site.witness?.org ?? ''],
       ['立会者 役職', site.witness?.title ?? ''],
       ['立会者 氏名', site.witness?.name ?? ''],
+      ['電話番号(相手方)', site.phone ? formatPhone(site.phone) : ''],
+      ['緊急連絡先', site.emergencyPhone ? formatPhone(site.emergencyPhone) : ''],
       ...(multi ? ([['棟数', `${c.buildings.length}棟`]] as [string, string][]) : []),
     ] as [string, string][]
   ).forEach((x) => put(x));

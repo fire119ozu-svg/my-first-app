@@ -91,6 +91,8 @@ function fromLegacyDraft(raw: string): Draft {
     name: f.name ?? '',
     address: f.address ?? '',
     siteArea: '',
+    phone: '',
+    emergencyPhone: '',
     representative: f.representative ?? (f.ownerName ? { title: '', name: f.ownerName } : { title: '', name: '' }),
     witness: f.witness ?? (d.meta?.witness ? { title: '', name: d.meta.witness } : { title: '', name: '' }),
   };
@@ -403,6 +405,7 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
             titlePlaceholder="例:防火管理者"
             value={draft.site.witness}
             onChange={(witness) => setSite({ witness })}
+            highlightEmpty
           />
         </Section>
 
@@ -418,7 +421,23 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
             error={siteErrors.siteArea}
             onChange={(v) => setSite({ siteArea: v })}
           />
-          <PersonInput label="代表者(通知書の名宛人)" titlePlaceholder="例:代表取締役" value={draft.site.representative} onChange={(representative) => setSite({ representative })} />
+          <PersonInput label="代表者(通知書の名宛人)" titlePlaceholder="例:代表取締役" value={draft.site.representative} onChange={(representative) => setSite({ representative })} highlightEmpty />
+          <TextInput
+            label="電話番号(相手方)"
+            inputMode="tel"
+            value={draft.site.phone}
+            onChange={(phone) => setSite({ phone })}
+            placeholder="例:088-000-0000"
+            hint="台帳表の「夜間等連絡氏名・TEL」に記載します"
+          />
+          <TextInput
+            label="緊急連絡先"
+            inputMode="tel"
+            value={draft.site.emergencyPhone}
+            onChange={(emergencyPhone) => setSite({ emergencyPhone })}
+            placeholder="例:090-0000-0000"
+            hint="夜間・休日の連絡先の電話番号。台帳表の「夜間等連絡氏名・TEL」に記載します"
+          />
         </Section>
 
         <h2 className="section-title building-tabs-title">棟{multi && `(${draft.buildings.length}棟)`}</h2>

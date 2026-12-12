@@ -133,6 +133,10 @@ export interface SiteInfo {
   representative?: PersonInfo;
   /** 立会者 */
   witness?: PersonInfo;
+  /** 相手方の電話番号(台帳表の「夜間等連絡氏名・TEL」に書く) */
+  phone?: string;
+  /** 緊急連絡先の電話番号(台帳表の「夜間等連絡氏名・TEL」に書く) */
+  emergencyPhone?: string;
 }
 
 /** 複合用途(16項)のテナント */

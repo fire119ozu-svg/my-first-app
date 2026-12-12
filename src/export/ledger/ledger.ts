@@ -23,7 +23,7 @@ import type {
   UsageCategory,
 } from '../../types/inspection';
 import { isCompliant } from '../../types/inspection';
-import { toWareki } from '../officialFormat';
+import { formatPhone, toWareki } from '../officialFormat';
 import { circleText } from '../shapes';
 import { addLayoutSheet, put, putFit } from './layout';
 
@@ -145,6 +145,16 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
   if (rep) {
     const title = [rep.title, rep.name].map((x) => x.trim()).filter(Boolean).join('　');
     putFit(ws, 'G5', [rep.org?.trim(), title].filter(Boolean).join('\n'), { wrap: true, size: 9 });
+  }
+  // 夜間等連絡氏名・TEL:相手方の電話番号と緊急連絡先(利用者の指示:2026年12月12日)
+  const tel = [
+    s.phone?.trim() ? `TEL ${formatPhone(s.phone)}` : '',
+    s.emergencyPhone?.trim() ? `緊急 ${formatPhone(s.emergencyPhone)}` : '',
+  ].filter(Boolean);
+  if (tel.length) {
+    putFit(ws, 'Y5', tel.join('\n'), { wrap: true });
+    const cell = ws.getCell('Y5');
+    cell.alignment = { ...cell.alignment, vertical: 'middle' };
   }
   // 管理権原(いずれかの棟で分かれていれば複数)・統括防火管理の要否
   // 選択肢は原本の文字のまま、選んだほうを丸で囲む

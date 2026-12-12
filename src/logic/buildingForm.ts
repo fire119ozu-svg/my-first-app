@@ -38,12 +38,16 @@ export interface SiteFormState {
   siteArea: string;
   representative: PersonInfo;
   witness: PersonInfo;
+  /** 相手方の電話番号 */
+  phone: string;
+  /** 緊急連絡先の電話番号 */
+  emergencyPhone: string;
 }
 
 const emptyPerson = (): PersonInfo => ({ org: '', title: '', name: '' });
 
 export function emptySiteForm(): SiteFormState {
-  return { name: '', address: '', siteArea: '', representative: emptyPerson(), witness: emptyPerson() };
+  return { name: '', address: '', siteArea: '', representative: emptyPerson(), witness: emptyPerson(), phone: '', emergencyPhone: '' };
 }
 
 export function toSiteForm(s: SiteInfo): SiteFormState {
@@ -53,6 +57,8 @@ export function toSiteForm(s: SiteInfo): SiteFormState {
     siteArea: s.siteArea === undefined ? '' : String(s.siteArea),
     representative: { ...emptyPerson(), ...s.representative },
     witness: { ...emptyPerson(), ...s.witness },
+    phone: s.phone ?? '',
+    emergencyPhone: s.emergencyPhone ?? '',
   };
 }
 
@@ -80,6 +86,8 @@ export function validateSiteForm(form: SiteFormState): { site: SiteInfo | null; 
       ...(siteArea !== undefined && siteArea !== null ? { siteArea } : {}),
       representative: normalizePerson(form.representative),
       witness: normalizePerson(form.witness),
+      ...((form.phone ?? '').trim() ? { phone: form.phone.trim() } : {}),
+      ...((form.emergencyPhone ?? '').trim() ? { emergencyPhone: form.emergencyPhone.trim() } : {}),
     },
     errors: {},
   };
