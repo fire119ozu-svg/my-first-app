@@ -42,12 +42,14 @@ export interface SiteFormState {
   phone: string;
   /** 緊急連絡先の電話番号 */
   emergencyPhone: string;
+  /** 緊急連絡先の氏名 */
+  emergencyName: string;
 }
 
 const emptyPerson = (): PersonInfo => ({ org: '', title: '', name: '' });
 
 export function emptySiteForm(): SiteFormState {
-  return { name: '', address: '', siteArea: '', representative: emptyPerson(), witness: emptyPerson(), phone: '', emergencyPhone: '' };
+  return { name: '', address: '', siteArea: '', representative: emptyPerson(), witness: emptyPerson(), phone: '', emergencyPhone: '', emergencyName: '' };
 }
 
 export function toSiteForm(s: SiteInfo): SiteFormState {
@@ -59,6 +61,7 @@ export function toSiteForm(s: SiteInfo): SiteFormState {
     witness: { ...emptyPerson(), ...s.witness },
     phone: s.phone ?? '',
     emergencyPhone: s.emergencyPhone ?? '',
+    emergencyName: s.emergencyName ?? '',
   };
 }
 
@@ -88,6 +91,7 @@ export function validateSiteForm(form: SiteFormState): { site: SiteInfo | null; 
       witness: normalizePerson(form.witness),
       ...((form.phone ?? '').trim() ? { phone: form.phone.trim() } : {}),
       ...((form.emergencyPhone ?? '').trim() ? { emergencyPhone: form.emergencyPhone.trim() } : {}),
+      ...((form.emergencyName ?? '').trim() ? { emergencyName: form.emergencyName.trim() } : {}),
     },
     errors: {},
   };

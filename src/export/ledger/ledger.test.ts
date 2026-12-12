@@ -159,10 +159,10 @@ describe('防火対象物台帳', () => {
 
   it('相手方の電話番号は所有者のTEL、緊急連絡先は夜間等連絡氏名・TEL(ハイフンを入れる)', async () => {
     const c = makeCase();
-    c.site = { ...c.site, phone: '0888569902', emergencyPhone: '09012345678' };
+    c.site = { ...c.site, phone: '0888569902', emergencyName: '尾張次郎', emergencyPhone: '09012345678' };
     const ws = (await build(c)).getWorksheet('台帳表（防火）')!;
     expect(v(ws, 'AE7')).toBe('088-856-9902');
-    expect(v(ws, 'Y5')).toBe('090-1234-5678');
+    expect(v(ws, 'Y5')).toBe('尾張次郎\n090-1234-5678');
   });
 
   it('台帳表に敷地と棟の概要を書く', async () => {

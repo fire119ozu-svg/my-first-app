@@ -137,6 +137,8 @@ export interface SiteInfo {
   phone?: string;
   /** 緊急連絡先の電話番号(台帳表の「夜間等連絡氏名・TEL」に書く) */
   emergencyPhone?: string;
+  /** 緊急連絡先の氏名(台帳表の「夜間等連絡氏名・TEL」に書く) */
+  emergencyName?: string;
 }
 
 /** 複合用途(16項)のテナント */
@@ -380,6 +382,8 @@ export interface WindowOpening {
   height?: number;
   /** 箇所数 */
   count: number;
+  /** 床面から開口部の下端までの高さ(cm)。任意(算定書の「床からの高さ」に書く) */
+  sillHeight?: number;
   /** 窓の写真。画像本体は PhotoRecord */
   photoIds: string[];
   /** 写真ID → コメント */

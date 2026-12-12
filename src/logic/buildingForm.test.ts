@@ -52,6 +52,7 @@ describe('validateSiteForm', () => {
     const site = validateSiteForm({ ...base, phone: ' 0888569902 ', emergencyPhone: '' }).site!;
     expect(site.phone).toBe('0888569902');
     expect(site).not.toHaveProperty('emergencyPhone');
+    expect(validateSiteForm({ ...base, emergencyName: ' 尾張次郎 ' }).site?.emergencyName).toBe('尾張次郎');
     expect(toSiteForm({ name: 'a', address: '', emergencyPhone: '09012345678' })).toMatchObject({ phone: '', emergencyPhone: '09012345678' });
   });
 });

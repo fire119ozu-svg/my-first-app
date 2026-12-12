@@ -1212,3 +1212,7 @@ fieldset.item-field > legend + * { clear: both; }
 /* 代表者・立会者の未入力の欄(エラーではなく、現場で確認する目印) */
 .person-field input.input-missing { background: #fff6c8; border-color: #d9b400; }
 .person-missing-note { margin: -2px 0 4px; color: #7a5d00; }
+
+/* 有効開口部の床からの高さ(1欄だけなので幅の半分) */
+.opening-sill { grid-template-columns: 1fr 1fr; margin-top: 6px; }
+.opening-warn { color: var(--color-ng); }

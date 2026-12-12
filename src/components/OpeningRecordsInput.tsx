@@ -73,6 +73,12 @@ function FormPhotoField<T extends { photoIds: string[]; photoCaptions: Record<st
 }
 
 /** 開口部1つの有効寸法と扱い(例:有効 90×130cm・大型開口部) */
+/** 床からの高さが1.2mを超えるか(規則第5条の3:床面から開口部の下端まで1.2m以内) */
+function sillTooHigh(raw: string): boolean {
+  const v = parseNumber(raw ?? '');
+  return v !== null && v > 120;
+}
+
 function openingNote(o: OpeningForm): string | null {
   const width = parseNumber(o.width);
   const height = parseNumber(o.height);
@@ -101,7 +107,7 @@ function OpeningRow(props: {
   const id = useId();
   const err = (k: string) => errors[`opening:${o.id}:${k}`];
   const label = openingPlace(o) || `開口部${index + 1}`;
-  const num = (k: 'width' | 'height' | 'count', title: string, unit: string, placeholder?: string) => (
+  const num = (k: 'width' | 'height' | 'count' | 'sillHeight', title: string, unit: string, placeholder?: string) => (
     <div className={err(k) ? 'has-error' : ''}>
       <label className="sub-label" htmlFor={`${id}-${k}`}>
         {title}
@@ -175,8 +181,13 @@ function OpeningRow(props: {
         {num('height', '高さ', 'cm')}
         {num('count', '箇所数', '箇所', '1')}
       </div>
+      {/* 床から開口部の下端までの高さ(算定書の「床からの高さ」。利用者の指示:2026年12月12日) */}
+      <div className="opening-grid opening-sill">
+        {num('sillHeight', '床からの高さ', 'cm')}
+      </div>
+      {sillTooHigh(o.sillHeight) && <p className="opening-note opening-warn">床から下端まで1.2mを超えています(有効開口部の要件を確認してください)</p>}
       {openingNote(o) && <p className="opening-note">{openingNote(o)}</p>}
-      {['width', 'height', 'count'].map(
+      {['width', 'height', 'count', 'sillHeight'].map(
         (k) =>
           err(k) && (
             <p key={k} className="field-error">

@@ -31,6 +31,7 @@ import {
 } from '../logic/openings';
 import type { BuildingInfo, ChecklistItem, CheckResult, FloorKey, InspectionCase, OpeningFloorRecord } from '../types/inspection';
 import { formatPhone } from './officialFormat';
+import { addWindowlessForms } from './windowlessForm';
 import {
   estimateLines,
   formatEquipment,
@@ -526,7 +527,7 @@ function formatOpeningRecord(rec: OpeningFloorRecord): string {
     .join(' / ');
   const lines = rec.openings.map((o) => {
     const marks = isMeasured(o) ? [isEffectiveOpening(o) ? '' : '50cm円不可', isLargeOpening(o) ? '大型' : ''].filter(Boolean).join('・') : '';
-    return `・${openingPlace(o) || '場所未記入'} ${openingKindLabel(o.kind)} ${formatOpeningSize(o)}×${o.count}箇所${marks ? `(${marks})` : ''}`;
+    return `・${openingPlace(o) || '場所未記入'} ${openingKindLabel(o.kind)} ${formatOpeningSize(o)}×${o.count}箇所${o.sillHeight !== undefined ? ` 床から${o.sillHeight}cm` : ''}${marks ? `(${marks})` : ''}`;
   });
   return [head, ...lines, ...(rec.memo ? [`メモ:${rec.memo}`] : [])].join('\n');
 }
@@ -628,7 +629,8 @@ function addBuildingSheet(wb: Workbook, ctx: Ctx) {
       ['立会者 役職', site.witness?.title ?? ''],
       ['立会者 氏名', site.witness?.name ?? ''],
       ['電話番号(相手方)', site.phone ? formatPhone(site.phone) : ''],
-      ['緊急連絡先', site.emergencyPhone ? formatPhone(site.emergencyPhone) : ''],
+      ['緊急連絡先 氏名', site.emergencyName ?? ''],
+      ['緊急連絡先 TEL', site.emergencyPhone ? formatPhone(site.emergencyPhone) : ''],
       ...(multi ? ([['棟数', `${c.buildings.length}棟`]] as [string, string][]) : []),
     ] as [string, string][]
   ).forEach((x) => put(x));
@@ -818,6 +820,8 @@ export function buildWorkbook(ExcelJSLib: typeof ExcelJS, c: InspectionCase, opt
   addPerFloorSheet(wb, ctx);
   addPhotoSheet(wb, ctx);
   addBuildingSheet(wb, ctx);
+  // 普通階・無窓階算定書(有効開口部を記録した階ごと)
+  addWindowlessForms(wb, c);
   // 防火対象物台帳(台帳表〜テナント台帳)
   addLedgerSheets(wb, c);
   addViews(wb);

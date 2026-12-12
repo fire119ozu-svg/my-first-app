@@ -93,6 +93,7 @@ function fromLegacyDraft(raw: string): Draft {
     siteArea: '',
     phone: '',
     emergencyPhone: '',
+    emergencyName: '',
     representative: f.representative ?? (f.ownerName ? { title: '', name: f.ownerName } : { title: '', name: '' }),
     witness: f.witness ?? (d.meta?.witness ? { title: '', name: d.meta.witness } : { title: '', name: '' }),
   };
@@ -134,7 +135,7 @@ function fromDraftBuilding(b: BuildingFormState): BuildingFormState {
       ...r,
       photoIds: r.photoIds ?? [],
       photoCaptions: r.photoCaptions ?? {},
-      openings: r.openings.map((o) => ({ ...o, direction: o.direction ?? '', photoIds: o.photoIds ?? [], photoCaptions: o.photoCaptions ?? {} })),
+      openings: r.openings.map((o) => ({ ...o, direction: o.direction ?? '', sillHeight: o.sillHeight ?? '', photoIds: o.photoIds ?? [], photoCaptions: o.photoCaptions ?? {} })),
     })),
   };
 }
@@ -430,14 +431,33 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
             placeholder="例:088-000-0000"
             hint="台帳表の所有者の「TEL」に記載します"
           />
-          <TextInput
-            label="緊急連絡先"
-            inputMode="tel"
-            value={draft.site.emergencyPhone}
-            onChange={(emergencyPhone) => setSite({ emergencyPhone })}
-            placeholder="例:090-0000-0000"
-            hint="夜間・休日の連絡先の電話番号。台帳表の「夜間等連絡氏名・TEL」に記載します"
-          />
+          {/* 緊急連絡先は氏名とTELに分けて入力(利用者の指示:2026年12月12日) */}
+          <fieldset className="field person-field">
+            <legend className="field-label">緊急連絡先</legend>
+            <p className="field-hint person-hint">夜間・休日の連絡先。台帳表の「夜間等連絡氏名・TEL」に記載します</p>
+            <div className="person-org">
+              <label htmlFor="emergency-name" className="sub-label">氏名</label>
+              <input
+                id="emergency-name"
+                type="text"
+                value={draft.site.emergencyName}
+                aria-label="緊急連絡先の氏名"
+                onChange={(e) => setSite({ emergencyName: e.target.value })}
+              />
+            </div>
+            <div className="person-org">
+              <label htmlFor="emergency-phone" className="sub-label">TEL</label>
+              <input
+                id="emergency-phone"
+                type="tel"
+                inputMode="tel"
+                value={draft.site.emergencyPhone}
+                placeholder="例:090-0000-0000"
+                aria-label="緊急連絡先のTEL"
+                onChange={(e) => setSite({ emergencyPhone: e.target.value })}
+              />
+            </div>
+          </fieldset>
         </Section>
 
         <h2 className="section-title building-tabs-title">棟{multi && `(${draft.buildings.length}棟)`}</h2>

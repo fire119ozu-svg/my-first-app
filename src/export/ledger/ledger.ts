@@ -147,9 +147,13 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
     putFit(ws, 'G5', [rep.org?.trim(), title].filter(Boolean).join('\n'), { wrap: true, size: 9 });
   }
   // 相手方の電話番号は所有者のTEL、緊急連絡先は夜間等連絡氏名・TEL(利用者の指示:2026年12月12日)
-  for (const [addr, tel] of [['AE7', s.phone], ['Y5', s.emergencyPhone]] as const) {
-    if (!tel?.trim()) continue;
-    putFit(ws, addr, formatPhone(tel));
+  // 緊急連絡先は氏名とTELを2行で
+  const emergency = [s.emergencyName?.trim(), s.emergencyPhone?.trim() ? formatPhone(s.emergencyPhone) : '']
+    .filter(Boolean)
+    .join('\n');
+  for (const [addr, text] of [['AE7', s.phone?.trim() ? formatPhone(s.phone) : ''], ['Y5', emergency]] as const) {
+    if (!text) continue;
+    putFit(ws, addr, text, { wrap: true });
     const cell = ws.getCell(addr);
     cell.alignment = { ...cell.alignment, vertical: 'middle' };
   }

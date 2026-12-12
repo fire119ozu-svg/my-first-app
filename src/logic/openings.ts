@@ -124,9 +124,11 @@ export function formatJudgement(j: OpeningJudgement): string {
 // 入力フォーム(数値欄は入力途中を許すため文字列で保持)
 // ---------------------------------------------------------------------------
 
-export type OpeningForm = Omit<WindowOpening, 'width' | 'height' | 'count'> & {
+export type OpeningForm = Omit<WindowOpening, 'width' | 'height' | 'count' | 'sillHeight'> & {
   width: string;
   height: string;
+  /** 床からの高さ(cm)。任意 */
+  sillHeight: string;
   /** 空欄は1箇所 */
   count: string;
 };
@@ -138,7 +140,7 @@ export type OpeningRecordForm = Omit<OpeningFloorRecord, 'floor' | 'floorArea' |
 };
 
 export function emptyOpening(kind: OpeningKind = 'sliding'): OpeningForm {
-  return { id: newId(), direction: '', location: '', kind, width: '', height: '', count: '', photoIds: [], photoCaptions: {} };
+  return { id: newId(), direction: '', location: '', kind, width: '', height: '', sillHeight: '', count: '', photoIds: [], photoCaptions: {} };
 }
 
 export function emptyOpeningRecord(floor: FloorKey | '' = ''): OpeningRecordForm {
@@ -149,12 +151,12 @@ export function toOpeningRecordForms(records: OpeningFloorRecord[]): OpeningReco
   return records.map((r) => ({
     ...r,
     floorArea: r.floorArea === undefined ? '' : String(r.floorArea),
-    openings: r.openings.map((o) => ({ ...o, width: o.width === undefined ? '' : String(o.width), height: o.height === undefined ? '' : String(o.height), count: String(o.count) })),
+    openings: r.openings.map((o) => ({ ...o, width: o.width === undefined ? '' : String(o.width), height: o.height === undefined ? '' : String(o.height), sillHeight: o.sillHeight === undefined ? '' : String(o.sillHeight), count: String(o.count) })),
   }));
 }
 
 const openingHasInput = (o: OpeningForm) =>
-  !!(o.direction || o.location.trim() || o.width.trim() || o.height.trim() || o.count.trim() || o.photoIds.length);
+  !!(o.direction || o.location.trim() || o.width.trim() || o.height.trim() || (o.sillHeight ?? '').trim() || o.count.trim() || o.photoIds.length);
 const recordHasInput = (r: OpeningRecordForm) =>
   !!(r.floor || r.floorArea.trim() || r.memo.trim() || r.photoIds.length || r.openings.some(openingHasInput));
 
@@ -233,10 +235,15 @@ export function validateOpeningRecords(
       const width = o.width.trim() ? positive(o.width) : undefined;
       const height = o.height.trim() ? positive(o.height) : undefined;
       const count = parseOpeningCount(o.count);
+      // 床からの高さは0(床面と同じ高さ)も可
+      const sillText = (o.sillHeight ?? '').trim();
+      const sillValue = sillText ? parseNumber(sillText) : undefined;
+      const sillHeight = sillValue === null || (sillValue !== undefined && sillValue < 0) ? null : sillValue;
+      if (sillHeight === null) errors[`opening:${o.id}:sillHeight`] = '床からの高さを数値(cm)で入力してください';
       if (width === null) errors[`opening:${o.id}:width`] = '幅を数値(cm)で入力してください';
       if (height === null) errors[`opening:${o.id}:height`] = '高さを数値(cm)で入力してください';
       if (count === null) errors[`opening:${o.id}:count`] = '箇所数を1以上の整数で入力してください';
-      if (width !== null && height !== null && count !== null) {
+      if (width !== null && height !== null && count !== null && sillHeight !== null) {
         openings.push({
           id: o.id,
           direction: o.direction,
@@ -244,6 +251,7 @@ export function validateOpeningRecords(
           kind: o.kind,
           ...(width !== undefined ? { width } : {}),
           ...(height !== undefined ? { height } : {}),
+          ...(sillHeight !== undefined ? { sillHeight } : {}),
           count,
           photoIds: o.photoIds,
           photoCaptions: cleanCaptions(o.photoIds, o.photoCaptions),
