@@ -31,6 +31,7 @@ import {
 } from '../logic/openings';
 import type { BuildingInfo, ChecklistItem, CheckResult, FloorKey, InspectionCase, OpeningFloorRecord } from '../types/inspection';
 import { formatPhone } from './officialFormat';
+import { addWindowlessForms } from './windowlessForm';
 import {
   estimateLines,
   formatEquipment,
@@ -819,6 +820,8 @@ export function buildWorkbook(ExcelJSLib: typeof ExcelJS, c: InspectionCase, opt
   addPerFloorSheet(wb, ctx);
   addPhotoSheet(wb, ctx);
   addBuildingSheet(wb, ctx);
+  // 普通階・無窓階算定書(有効開口部を記録した階ごと)
+  addWindowlessForms(wb, c);
   // 防火対象物台帳(台帳表〜テナント台帳)
   addLedgerSheets(wb, c);
   addViews(wb);
