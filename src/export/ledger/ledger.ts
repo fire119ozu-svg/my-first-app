@@ -272,8 +272,10 @@ function windowless(b: BuildingInfo, floor: FloorKey): string {
   return b.hasWindowlessFloor ? '' : '非';
 }
 
-/** 階ごとの用途(16項はテナントの用途) */
+/** 階ごとの用途(入力した各階の用途。未入力なら、16項はテナントの用途) */
 function floorUsage(b: BuildingInfo, floor: FloorKey): string {
+  const entered = b.floorUses?.[floor]?.trim();
+  if (entered) return entered;
   if (!b.usage.startsWith('16')) return '';
   const usages = [...new Set(b.tenants.filter((t) => t.floor === floor && t.usage).map((t) => usageText(t.usage)))];
   return usages.join('・');

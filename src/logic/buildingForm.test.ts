@@ -82,6 +82,13 @@ describe('validateBuildingForm', () => {
     expect(building?.floorCapacities).toEqual({ '1': 20, '2': 20 });
   });
 
+  it('各階の用途は入力のある階だけ保存し、開き直すと戻る', () => {
+    const { building } = validateBuildingForm({ ...valid, floorUses: { '1': ' 事務所 ', '2': '', '9': '倉庫' } });
+    expect(building?.floorUses).toEqual({ '1': '事務所' }); // 空欄と、階の一覧に無い階は保存しない
+    expect(toBuildingForm(building!).floorUses).toEqual({ '1': '事務所' });
+    expect(validateBuildingForm({ ...valid, floorUses: {} }).building).not.toHaveProperty('floorUses');
+  });
+
   it('収容人員は任意(未入力は0人として保存し、画面で警告する)', () => {
     expect(validateBuildingForm({ ...valid, floorCapacities: { '1': '10' } }).building?.capacity).toBe(10);
     const blank = validateBuildingForm({ ...valid, floorCapacities: {} });

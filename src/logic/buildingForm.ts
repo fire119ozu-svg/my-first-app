@@ -108,7 +108,7 @@ export type ScaleField = (typeof SCALE_FIELDS)[number];
 
 export type BuildingFormState = Omit<
   BuildingInfo,
-  ScaleField | 'usage' | 'renovation' | 'tenants' | 'capacity' | 'floorCapacities' | 'openingRecords' | 'floorAreas'
+  ScaleField | 'usage' | 'renovation' | 'tenants' | 'capacity' | 'floorCapacities' | 'openingRecords' | 'floorAreas' | 'floorUses'
 > & {
   usage: UsageCategory | '';
   renovation: RenovationForm;
@@ -121,6 +121,8 @@ export type BuildingFormState = Omit<
   floorOther: Record<FloorKey, string>;
   /** 各階の床面積(㎡、地階を含む。任意) */
   floorAreas: Record<FloorKey, string>;
+  /** 各階の用途(任意・自由記入) */
+  floorUses: Record<FloorKey, string>;
   /** 有効開口部の記録(階ごと) */
   openingRecords: OpeningRecordForm[];
   /**
@@ -160,6 +162,7 @@ export function emptyBuildingForm(id = newId()): BuildingFormState {
     floorStaff: {},
     floorOther: {},
     floorAreas: {},
+    floorUses: {},
     capacityFallback: null,
     isHighRise: false,
     hasWindowlessFloor: false,
@@ -210,6 +213,7 @@ export function toBuildingForm(b: BuildingInfo): BuildingFormState {
     // 収容人員が未入力(0人)の棟は「以前は合計のみ」の案内を出さない
     capacityFallback: entered || !(b.capacity > 0) ? null : b.capacity,
     floorAreas: Object.fromEntries(Object.entries(b.floorAreas ?? {}).map(([k, v]) => [k, String(v)])),
+    floorUses: { ...(b.floorUses ?? {}) },
     openingRecords: toOpeningRecordForms(b.openingRecords ?? []),
     totalFloorArea: String(b.totalFloorArea),
     floorsAbove: String(b.floorsAbove),
@@ -416,7 +420,12 @@ export function validateBuildingForm(form: BuildingFormState): {
 
   if (Object.keys(errors).length > 0 || !form.usage) return { building: null, errors };
 
-  const { capacityFallback: _fallback, floorStaff: _staff, floorOther: _other, ...rest } = form;
+  // 各階の用途:今の階の一覧にある階で、入力のあるものだけ
+  const floorUses = Object.fromEntries(
+    floors.map((f) => [f, (form.floorUses?.[f] ?? '').trim()] as const).filter(([, v]) => v),
+  );
+  const { capacityFallback: _fallback, floorStaff: _staff, floorOther: _other, floorUses: _uses, ...rest } = form;
+  void _uses;
   void _fallback;
   void _staff;
   void _other;
@@ -433,6 +442,7 @@ export function validateBuildingForm(form: BuildingFormState): {
       floorCapacities: summary.byFloor,
       ...(Object.keys(summary.partsByFloor).length ? { floorCapacityParts: summary.partsByFloor } : {}),
       floorAreas: areas.byFloor,
+      ...(Object.keys(floorUses).length ? { floorUses } : {}),
       openingRecords: openings.records,
       ...nums,
     },

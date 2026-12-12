@@ -140,7 +140,15 @@ export function BuildingForm({ form, errors, onChange, photos, title, showNotifi
           <NumberInput label="地上階数" unit="階" value={form.floorsAbove} error={errors.floorsAbove} onChange={(v) => set('floorsAbove', v)} />
           <NumberInput label="地下階数" unit="階" value={form.floorsBelow} error={errors.floorsBelow} onChange={(v) => set('floorsBelow', v)} />
         </div>
-        <FloorAreaInput floors={floors} values={form.floorAreas} errors={errors} total={areas.total} onChange={(v) => set('floorAreas', v)} />
+        <FloorAreaInput
+          floors={floors}
+          values={form.floorAreas}
+          uses={form.floorUses}
+          errors={errors}
+          total={areas.total}
+          onChange={(v) => set('floorAreas', v)}
+          onUsesChange={(v) => set('floorUses', v)}
+        />
         {composite ? (
           <TenantsInput
             tenants={form.tenants}

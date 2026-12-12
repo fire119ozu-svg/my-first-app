@@ -444,6 +444,10 @@ function perFloorColumns(ctx: Ctx, building: BuildingInfo) {
           total: sumPerFloor(value, floors).total as number | null,
         })),
     );
+  const uses = building.floorUses ?? {};
+  const useColumn = Object.keys(uses).length
+    ? [{ title: '用途', value: (f: FloorKey): number | string | null => uses[f] ?? null, total: null as number | null }]
+    : [];
   const parts = building.floorCapacityParts ?? {};
   const partColumns = Object.keys(parts).length
     ? (['staff', 'other'] as const).map((k) => ({
@@ -452,7 +456,7 @@ function perFloorColumns(ctx: Ctx, building: BuildingInfo) {
         total: Object.values(parts).reduce((a, p) => a + (p[k] ?? 0), 0) as number | null,
       }))
     : [];
-  return { floors, columns: [...floorArea, ...capacity, ...partColumns, ...fields] };
+  return { floors, columns: [...useColumn, ...floorArea, ...capacity, ...partColumns, ...fields] };
 }
 
 function addPerFloorSheet(wb: Workbook, ctx: Ctx) {
@@ -500,7 +504,8 @@ function addPerFloorSheet(wb: Workbook, ctx: Ctx) {
     columns.forEach((col, j) => {
       const letter = ws.getColumn(j + 2).letter;
       const cell = totalRow.getCell(j + 2);
-      cell.value = { formula: `SUM(${letter}${first}:${letter}${first + ordered.length - 1})`, result: col.total ?? 0 };
+      // 用途など合計の無い列は空欄
+      if (col.total !== null) cell.value = { formula: `SUM(${letter}${first}:${letter}${first + ordered.length - 1})`, result: col.total };
       style(cell, { bold: true, center: true });
     });
     r = first + ordered.length + 2;
@@ -544,6 +549,11 @@ function buildingRows(b: BuildingInfo): [string, string][] {
     .reverse()
     .map((f) => `${floorLabel(f)} ${areas[f].toLocaleString('ja-JP')}㎡`)
     .join('、');
+  const floorUseText = floorKeys(b)
+    .filter((f) => b.floorUses?.[f])
+    .reverse()
+    .map((f) => `${floorLabel(f)} ${b.floorUses![f]}`)
+    .join('、');
   return [
     ['用途', formatUsage(b)],
     ['区分', formatSpecified(b)],
@@ -551,6 +561,7 @@ function buildingRows(b: BuildingInfo): [string, string][] {
     ['地上階数', `${b.floorsAbove}階`],
     ['地下階数', `${b.floorsBelow}階`],
     ...(floorAreas ? ([['階ごとの床面積', floorAreas]] as [string, string][]) : []),
+    ...(floorUseText ? ([['階ごとの用途', floorUseText]] as [string, string][]) : []),
     ['収容人員', `${b.capacity}人`],
     ['階ごとの収容人員', floorCaps],
     ...b.tenants.map((t, i): [string, string] => [

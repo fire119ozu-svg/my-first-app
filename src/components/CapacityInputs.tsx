@@ -333,16 +333,19 @@ export function TenantsInput(props: {
 export function FloorAreaInput(props: {
   floors: FloorKey[];
   values: Record<FloorKey, string>;
+  /** 各階の用途(任意・自由記入) */
+  uses: Record<FloorKey, string>;
   errors: FormErrors;
   total: number | null;
   onChange: (v: Record<FloorKey, string>) => void;
+  onUsesChange: (v: Record<FloorKey, string>) => void;
 }) {
-  const { floors, values, errors, total, onChange } = props;
+  const { floors, values, uses, errors, total, onChange, onUsesChange } = props;
   const hasError = Object.keys(errors).some((k) => k.startsWith('floorArea:'));
   return (
     <fieldset className={`field capacity-field${hasError ? ' has-error' : ''}`}>
-      <legend className="field-label">床面積(階ごと・任意)</legend>
-      <p className="field-hint">入力すると延べ面積は各階の合計になります。有効開口部の床面積や、地階の床面積による判定にも使います。</p>
+      <legend className="field-label">床面積・用途(階ごと・任意)</legend>
+      <p className="field-hint">床面積を入力すると延べ面積は各階の合計になります。有効開口部の床面積や、地階の床面積による判定にも使います。用途は台帳の棟別の用途欄に書きます。</p>
       {floors.length === 0 ? (
         <p className="muted small">地上階数・地下階数を入力すると、階ごとの入力欄が表示されます。</p>
       ) : (
@@ -350,18 +353,32 @@ export function FloorAreaInput(props: {
           {floors.map((f) => {
             const err = errors[`floorArea:${f}`];
             return (
-              <label key={f} className={`floor-row${err ? ' has-error' : ''}`}>
-                <span className="floor-name">{floorLabel(f)}</span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  className="item-field-input num"
-                  aria-label={`${floorLabel(f)}の床面積`}
-                  value={values[f] ?? ''}
-                  onChange={(e) => onChange({ ...values, [f]: e.target.value })}
-                />
-                <span className="unit">㎡</span>
-              </label>
+              <div key={f} className={`floor-item${err ? ' has-error' : ''}`}>
+                <label className={`floor-row${err ? ' has-error' : ''}`}>
+                  <span className="floor-name">{floorLabel(f)}</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    className="item-field-input num"
+                    aria-label={`${floorLabel(f)}の床面積`}
+                    value={values[f] ?? ''}
+                    onChange={(e) => onChange({ ...values, [f]: e.target.value })}
+                  />
+                  <span className="unit">㎡</span>
+                </label>
+                <label className="floor-row floor-use-row">
+                  <span className="floor-use-label">用途</span>
+                  <input
+                    type="text"
+                    className="item-field-input"
+                    aria-label={`${floorLabel(f)}の用途`}
+                    placeholder="例:事務所、倉庫"
+                    value={uses[f] ?? ''}
+                    onChange={(e) => onUsesChange({ ...uses, [f]: e.target.value })}
+                  />
+                  <span />
+                </label>
+              </div>
             );
           })}
         </div>
