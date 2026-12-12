@@ -527,7 +527,7 @@ function formatOpeningRecord(rec: OpeningFloorRecord): string {
     .join(' / ');
   const lines = rec.openings.map((o) => {
     const marks = isMeasured(o) ? [isEffectiveOpening(o) ? '' : '50cm円不可', isLargeOpening(o) ? '大型' : ''].filter(Boolean).join('・') : '';
-    return `・${openingPlace(o) || '場所未記入'} ${openingKindLabel(o.kind)} ${formatOpeningSize(o)}×${o.count}箇所${marks ? `(${marks})` : ''}`;
+    return `・${openingPlace(o) || '場所未記入'} ${openingKindLabel(o.kind)} ${formatOpeningSize(o)}×${o.count}箇所${o.sillHeight !== undefined ? ` 床から${o.sillHeight}cm` : ''}${marks ? `(${marks})` : ''}`;
   });
   return [head, ...lines, ...(rec.memo ? [`メモ:${rec.memo}`] : [])].join('\n');
 }

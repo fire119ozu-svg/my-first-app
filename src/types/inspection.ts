@@ -382,6 +382,8 @@ export interface WindowOpening {
   height?: number;
   /** 箇所数 */
   count: number;
+  /** 床面から開口部の下端までの高さ(cm)。任意(算定書の「床からの高さ」に書く) */
+  sillHeight?: number;
   /** 窓の写真。画像本体は PhotoRecord */
   photoIds: string[];
   /** 写真ID → コメント */

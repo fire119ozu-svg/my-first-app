@@ -3,8 +3,8 @@
  *
  * 有効開口部を記録した階ごとに1シート(開口部の表は15行。超える場合は続きのシートに分ける)。
  * 列幅・行の高さ・結合・罫線・字体(ＭＳ Ｐゴシック)は原本の Excel のとおり(原本はリポジトリに入れない)。
- * アプリに記録の無い欄(建具記号・床からの高さ・ガラス種別、厚さ)は空欄、※消防機関判定は記入しない欄なので空欄。
- * 計算結果は「普通・無窓」の選んだほうを丸(図形)で囲む。
+ * アプリに記録の無い欄(建具記号・ガラス種別、厚さ)は空欄。床からの高さは入力した値(cm)をmで書く。
+ * 判定の「普通・無窓」は、※消防機関判定の欄の当てはまるほうを丸(図形)で囲む(利用者の指示)。
  */
 import type ExcelJS from 'exceljs';
 import { floorLabel } from '../logic/floors';
@@ -86,16 +86,18 @@ const m2 = (cm2: number) => Math.round(cm2 / 100) / 100;
 const meter = (cm: number) => (cm / 100).toFixed(2);
 
 /** 表の1行分(位置・幅×高さ・小計・種別) */
-export function openingRow(o: WindowOpening): { place: string; size: string; subtotal: number | ''; kind: string } {
+export function openingRow(o: WindowOpening): { place: string; sill: string; size: string; subtotal: number | ''; kind: string } {
   const kind = o.kind === 'sliding' ? '引き違い' : '全面';
   const place = openingPlace(o);
-  if (!isMeasured(o)) return { place, size: `寸法未入力${o.count > 1 ? `(${o.count}箇所)` : ''}`, subtotal: '', kind };
+  const sill = o.sillHeight === undefined ? '' : meter(o.sillHeight);
+  if (!isMeasured(o)) return { place, sill, size: `寸法未入力${o.count > 1 ? `(${o.count}箇所)` : ''}`, subtotal: '', kind };
   const eff = effectiveSize(o);
   const lines = [`${meter(o.width)}×${meter(o.height)}${o.count > 1 ? `×${o.count}箇所` : ''}`];
   if (o.kind === 'sliding') lines.push(`(有効 ${meter(eff.width)}×${meter(eff.height)})`);
   if (!isEffectiveOpening(o)) lines.push('(50cmの円が内接せず)');
   return {
     place,
+    sill,
     size: lines.join('\n'),
     subtotal: isEffectiveOpening(o) ? m2(eff.width * eff.height * o.count) : 0,
     kind: isLargeOpening(o) ? `${kind}\n(大型開口部)` : kind,
@@ -190,7 +192,8 @@ function addSheet(
   put(ws, 14, 17, 14, 17, '㎡');
   put(ws, 13, 18, 14, 22, '普通　・　無窓', { align: 'center' });
   put(ws, 13, 23, 14, 26, '普通　・　無窓', { align: 'center' });
-  if (j.result) circleText(ws, 13, 18, 14, 22, j.result === 'normal' ? '普通' : '無窓');
+  // 丸は※消防機関判定の欄に付ける(利用者の指示:2026年12月12日)
+  if (j.result) circleText(ws, 13, 23, 14, 26, j.result === 'normal' ? '普通' : '無窓');
   for (const col of [6, 12, 17, 22]) for (let r = 11; r <= 14; r++) addBorder(ws, r, col, { right: thin });
   frame(ws, 11, 1, 14, 26, medium);
 
@@ -216,6 +219,7 @@ function addSheet(
     if (o) {
       const row = openingRow(o);
       put(ws, r, 3, r, 3, row.place, { size: 8, align: 'center', wrap: true });
+      put(ws, r, 6, r, 6, row.sill, { size: 9, align: 'center' });
       const lines = row.size.split('\n').length;
       put(ws, r, 9, r, 9, row.size, { size: lines >= 3 ? 7 : lines === 2 ? 8 : 9, align: 'center', wrap: true });
       put(ws, r, 16, r, 16, row.subtotal, { size: 9, align: 'right', numFmt: row.subtotal === '' ? undefined : fmt });

@@ -8,6 +8,7 @@ import {
   isLargeOpening,
   judgeOpenings,
   judgeRecordForm,
+  toOpeningRecordForms,
   validateOpeningRecords,
   windowlessFloors,
   type OpeningRecordForm,
@@ -133,6 +134,16 @@ describe('入力フォーム', () => {
     });
     expect(records[0]).not.toHaveProperty('floorArea');
     expect(records[0].openings[0].count).toBe(1);
+    expect(records[0].openings[0]).not.toHaveProperty('sillHeight');
+  });
+
+  it('床からの高さ(cm)は任意。0も可、数値でなければエラー', () => {
+    const ok = validateOpeningRecords([recordForm({ floor: '1', openings: [{ ...emptyOpening(), sillHeight: '８５' }, { ...emptyOpening(), sillHeight: '0' }] })], ['1']);
+    expect(ok.records[0].openings.map((o) => o.sillHeight)).toEqual([85, 0]);
+    const o = { ...emptyOpening(), sillHeight: 'abc' };
+    const ng = validateOpeningRecords([recordForm({ floor: '1', openings: [o] })], ['1']);
+    expect(ng.errors[`opening:${o.id}:sillHeight`]).toBe('床からの高さを数値(cm)で入力してください');
+    expect(toOpeningRecordForms(ok.records)[0].openings[0].sillHeight).toBe('85');
   });
 
   it('不正な入力はエラー', () => {

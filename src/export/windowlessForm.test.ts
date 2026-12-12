@@ -4,7 +4,8 @@ import { createCase } from '../logic/inspectionCase';
 import { makeBuilding, makeSite } from '../test/fixtures';
 import type { OpeningFloorRecord, WindowOpening } from '../types/inspection';
 import { buildWorkbook } from './buildWorkbook';
-import { shapeCount } from './shapes';
+import JSZip from 'jszip';
+import { addShapes, shapeCount } from './shapes';
 import { addWindowlessForms, openingRow } from './windowlessForm';
 
 const opening = (o: Partial<WindowOpening>): WindowOpening => ({
@@ -27,9 +28,10 @@ function makeCase(records: OpeningFloorRecord[], buildings = 1) {
 describe('普通階・無窓階算定書', () => {
   it('開口部1行分:引き違いは有効幅、箇所数・大型開口部を表示', () => {
     expect(openingRow(opening({ count: 4 }))).toEqual({
-      place: '南面 事務室', size: '1.80×1.30×4箇所\n(有効 0.90×1.30)', subtotal: 4.68, kind: '引き違い\n(大型開口部)',
+      place: '南面 事務室', sill: '', size: '1.80×1.30×4箇所\n(有効 0.90×1.30)', subtotal: 4.68, kind: '引き違い\n(大型開口部)',
     });
     expect(openingRow(opening({ kind: 'full', width: 90, height: 200 })).kind).toBe('全面\n(大型開口部)');
+    expect(openingRow(opening({ sillHeight: 85 })).sill).toBe('0.85');
     expect(openingRow(opening({ width: 80 })).subtotal).toBe(0); // 有効幅40cm
     expect(openingRow(opening({ width: undefined })).subtotal).toBe('');
   });
@@ -59,6 +61,17 @@ describe('普通階・無窓階算定書', () => {
     // 床面積が未入力の階は判定しない(丸なし)
     expect(shapeCount(wb, '算定書 3階')).toBe(0);
     expect(String(wb.getWorksheet('算定書 3階')!.getCell('A15').value)).toContain('床面積が未入力');
+  });
+
+  it('判定の丸は※消防機関判定の欄(W〜Z列)に付け、床からの高さはmで書く', async () => {
+    const wb = new ExcelJS.Workbook();
+    addWindowlessForms(wb, makeCase([record({ openings: [opening({ sillHeight: 85 })] })]));
+    expect(wb.getWorksheet('算定書 2階')!.getCell('F18').value).toBe('0.85');
+    const zip = await JSZip.loadAsync(await addShapes(await wb.xlsx.writeBuffer(), wb));
+    const drawing = await zip.file(Object.keys(zip.files).find((f) => /drawings\/drawing\d+\.xml$/.test(f))!)!.async('string');
+    const col = Number(drawing.match(/<xdr:from><xdr:col>(\d+)</)![1]);
+    expect(col).toBeGreaterThanOrEqual(22); // 0始まり:22=W列
+    expect(col).toBeLessThanOrEqual(25);
   });
 
   it('開口部が15行を超える階は続きのシートに分ける', () => {

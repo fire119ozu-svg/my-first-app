@@ -135,7 +135,7 @@ function fromDraftBuilding(b: BuildingFormState): BuildingFormState {
       ...r,
       photoIds: r.photoIds ?? [],
       photoCaptions: r.photoCaptions ?? {},
-      openings: r.openings.map((o) => ({ ...o, direction: o.direction ?? '', photoIds: o.photoIds ?? [], photoCaptions: o.photoCaptions ?? {} })),
+      openings: r.openings.map((o) => ({ ...o, direction: o.direction ?? '', sillHeight: o.sillHeight ?? '', photoIds: o.photoIds ?? [], photoCaptions: o.photoCaptions ?? {} })),
     })),
   };
 }
