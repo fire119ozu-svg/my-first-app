@@ -137,6 +137,8 @@ export interface SiteInfo {
   phone?: string;
   /** 緊急連絡先の電話番号(台帳表の「夜間等連絡氏名・TEL」に書く) */
   emergencyPhone?: string;
+  /** 緊急連絡先の氏名(台帳表の「夜間等連絡氏名・TEL」に書く) */
+  emergencyName?: string;
 }
 
 /** 複合用途(16項)のテナント */
