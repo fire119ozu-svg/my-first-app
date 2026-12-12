@@ -10,6 +10,7 @@ import {
   type RenovationForm,
 } from '../logic/buildingForm';
 import { isCompositeUsage } from '../logic/extractChecklist';
+import { parseNumber } from '../logic/number';
 import { renovationPhotoKey } from '../logic/inspectionCase';
 import { floorLabel } from '../logic/floors';
 import { windowlessFloors, type OpeningRecordForm } from '../logic/openings';
@@ -148,7 +149,11 @@ export function BuildingForm({ form, errors, onChange, photos, title, showNotifi
           hint="台帳の棟別「最高高さ」に書きます(未入力でも保存できます)"
           value={form.height}
           error={errors.height}
-          onChange={(v) => set('height', v)}
+          onChange={(height) => {
+            // 31mを超える高さを入力したら「高層建築物」を自動でオン(オフは手動のみ。利用者の指示:2026年12月12日)
+            const h = parseNumber(height);
+            onChange({ ...form, height, isHighRise: form.isHighRise || (h !== null && h > 31) });
+          }}
         />
         <FloorAreaInput
           floors={floors}
