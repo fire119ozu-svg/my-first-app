@@ -428,7 +428,7 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
             value={draft.site.phone}
             onChange={(phone) => setSite({ phone })}
             placeholder="例:088-000-0000"
-            hint="台帳表の「夜間等連絡氏名・TEL」に記載します"
+            hint="台帳表の所有者の「TEL」に記載します"
           />
           <TextInput
             label="緊急連絡先"
