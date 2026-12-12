@@ -1203,3 +1203,4 @@ fieldset.item-field > legend + * { clear: both; }
 }
 .install-badge.installed { background: #e7f4ec; color: var(--color-ok); }
 .install-badge.required { background: #fff4e0; color: var(--color-warn); }
+.check-capacity-notice { margin: 0 0 12px; }

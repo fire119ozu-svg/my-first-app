@@ -397,11 +397,10 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
             onChange={(phone) => setMeta({ office: { ...draft.meta.office, phone } })}
             placeholder="例:088-000-0000"
           />
-          {/* 対象物情報の立会者と同じ値を編集する(どちらで入力しても両方に反映) */}
+          {/* 立会者(敷地情報の立会者として保存。基本情報には重複するので置かない:利用者の指示 2026年12月12日) */}
           <PersonInput
             label="立会者"
             titlePlaceholder="例:防火管理者"
-            hint="対象物情報の立会者と連動"
             value={draft.site.witness}
             onChange={(witness) => setSite({ witness })}
           />
@@ -420,7 +419,6 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
             onChange={(v) => setSite({ siteArea: v })}
           />
           <PersonInput label="代表者(通知書の名宛人)" titlePlaceholder="例:代表取締役" value={draft.site.representative} onChange={(representative) => setSite({ representative })} />
-          <PersonInput label="立会者" titlePlaceholder="例:防火管理者" hint="検査情報の立会者と連動" value={draft.site.witness} onChange={(witness) => setSite({ witness })} />
         </Section>
 
         <h2 className="section-title building-tabs-title">棟{multi && `(${draft.buildings.length}棟)`}</h2>
@@ -449,6 +447,7 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
         <BuildingForm
           key={b.id}
           title={multi ? tabName(b, current) : '対象物'}
+          showNotifications={current === 0}
           form={b}
           errors={showErrors ? validation.buildings[current].errors : {}}
           onChange={(form) => updateBuildingForm(b.id, () => form)}

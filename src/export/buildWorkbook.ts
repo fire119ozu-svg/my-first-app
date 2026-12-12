@@ -622,8 +622,11 @@ function addBuildingSheet(wb: Workbook, ctx: Ctx) {
     const name = multi ? buildingName(b, i) : '';
     if (multi) heading(name);
     buildingRows(b).forEach((x) => put(x));
-    heading(multi ? `${name} 各種届出の状況` : '各種届出の状況');
-    notificationRows(b).forEach((x) => put(x));
+    // 各種届出は1棟目のみ入力する(2棟目以降は入力不要:利用者の指示 2026年12月12日)
+    if (i === 0) {
+      heading(multi ? `${name} 各種届出の状況` : '各種届出の状況');
+      notificationRows(b).forEach((x) => put(x));
+    }
   });
   printSetup(ws);
   ws.pageSetup.orientation = 'portrait';

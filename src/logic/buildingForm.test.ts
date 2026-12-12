@@ -10,6 +10,7 @@ import {
   toBuildingForm,
   validateBuildingForm,
   validateSiteForm,
+  capacityMissing,
   toSiteForm,
   type TenantForm, summarizeFloorArea } from './buildingForm';
 
@@ -81,9 +82,15 @@ describe('validateBuildingForm', () => {
     expect(building?.floorCapacities).toEqual({ '1': 20, '2': 20 });
   });
 
-  it('allows blank floors but requires at least one capacity', () => {
+  it('収容人員は任意(未入力は0人として保存し、画面で警告する)', () => {
     expect(validateBuildingForm({ ...valid, floorCapacities: { '1': '10' } }).building?.capacity).toBe(10);
-    expect(validateBuildingForm({ ...valid, floorCapacities: {} }).errors.capacity).toBeDefined();
+    const blank = validateBuildingForm({ ...valid, floorCapacities: {} });
+    expect(blank.errors.capacity).toBeUndefined();
+    expect(blank.building).toMatchObject({ capacity: 0, floorCapacities: {} });
+    expect(capacityMissing(blank.building!)).toBe(true);
+    expect(capacityMissing({ capacity: 10 })).toBe(false);
+    // 未入力で保存した棟を開き直しても「以前は合計のみ」の案内は出さない
+    expect(toBuildingForm(blank.building!).capacityFallback).toBeNull();
   });
 
   it('uses the migrated total until floors are entered', () => {

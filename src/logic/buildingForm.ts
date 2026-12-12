@@ -207,7 +207,8 @@ export function toBuildingForm(b: BuildingInfo): BuildingFormState {
         ),
     floorStaff: isCompositeUsage(b.usage) ? {} : partsOf(b.floorCapacityParts, 'staff'),
     floorOther: isCompositeUsage(b.usage) ? {} : partsOf(b.floorCapacityParts, 'other'),
-    capacityFallback: entered ? null : b.capacity,
+    // 収容人員が未入力(0人)の棟は「以前は合計のみ」の案内を出さない
+    capacityFallback: entered || !(b.capacity > 0) ? null : b.capacity,
     floorAreas: Object.fromEntries(Object.entries(b.floorAreas ?? {}).map(([k, v]) => [k, String(v)])),
     openingRecords: toOpeningRecordForms(b.openingRecords ?? []),
     totalFloorArea: String(b.totalFloorArea),
@@ -395,10 +396,8 @@ export function validateBuildingForm(form: BuildingFormState): {
       }
     }
   }
+  // 収容人員は現場で聞き取って入力するため任意(未入力は画面で警告し、0人として保存する。利用者の指示:2026年12月12日)
   const summary = summarizeCapacity(form);
-  if (summary.total === null && !errors.floorsAbove) {
-    errors.capacity = composite ? 'テナントの収容人員を入力してください' : '階ごとの収容人員を入力してください';
-  }
 
   const r = form.renovation;
   let renovationArea: number | undefined;
@@ -415,7 +414,7 @@ export function validateBuildingForm(form: BuildingFormState): {
   );
   Object.assign(errors, openings.errors);
 
-  if (Object.keys(errors).length > 0 || !form.usage || summary.total === null) return { building: null, errors };
+  if (Object.keys(errors).length > 0 || !form.usage) return { building: null, errors };
 
   const { capacityFallback: _fallback, floorStaff: _staff, floorOther: _other, ...rest } = form;
   void _fallback;
@@ -430,7 +429,7 @@ export function validateBuildingForm(form: BuildingFormState): {
       // 16項はテナントの用途から自動設定(重複を除き入力順)
       subUsages: composite ? [...new Set(tenants.map((t) => t.usage).filter((u): u is UsageCategory => !!u))] : [],
       tenants: composite ? tenants : [],
-      capacity: summary.total,
+      capacity: summary.total ?? 0,
       floorCapacities: summary.byFloor,
       ...(Object.keys(summary.partsByFloor).length ? { floorCapacityParts: summary.partsByFloor } : {}),
       floorAreas: areas.byFloor,
@@ -459,4 +458,9 @@ function normalizeRenovation(r: RenovationForm, area: number | undefined): Renov
     photoIds: r.photoIds,
     photoCaptions: captions,
   };
+}
+
+/** 収容人員が未入力か(任意入力のため、未入力の棟は画面で警告する) */
+export function capacityMissing(b: Pick<BuildingInfo, 'capacity'>): boolean {
+  return !(b.capacity > 0);
 }

@@ -32,10 +32,12 @@ interface Props {
   photos: FormPhotoHandlers;
   /** 棟の見出し(例:A棟) */
   title: string;
+  /** 各種届出の状況を入力するか(1棟目のみ。2棟目以降は入力不要:利用者の指示 2026年12月12日) */
+  showNotifications?: boolean;
 }
 
 /** 1棟ぶんの入力(用途・増改築・規模・構造・設備・届出) */
-export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
+export function BuildingForm({ form, errors, onChange, photos, title, showNotifications = true }: Props) {
   const set = <K extends keyof BuildingFormState>(key: K, value: BuildingFormState[K]) =>
     onChange({ ...form, [key]: value });
   const reno = form.renovation;
@@ -217,6 +219,7 @@ export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
         <ChipGroup ariaLabel="火気使用設備・危険物等" options={FACILITY_OPTIONS} selected={form.facilities} onChange={(v) => set('facilities', v)} />
       </Section>
 
+      {showNotifications && (
       <Section title="各種届出の状況">
         <ul className="notification-list">
           {NOTIFICATION_OPTIONS.map((n) => (
@@ -232,6 +235,7 @@ export function BuildingForm({ form, errors, onChange, photos, title }: Props) {
           ))}
         </ul>
       </Section>
+      )}
     </form>
   );
 }
