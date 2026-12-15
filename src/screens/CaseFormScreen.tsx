@@ -140,19 +140,21 @@ function fromDraftBuilding(b: BuildingFormState): BuildingFormState {
   };
 }
 
+/** 保存した下書きを現在の形式に(後から増えた入力欄は空欄で補う) */
+function parseDraft(d: Partial<Draft>): Draft {
+  const e = emptyDraft();
+  return {
+    caseId: d.caseId ?? e.caseId,
+    site: { ...e.site, ...d.site },
+    buildings: d.buildings?.length ? d.buildings.map(fromDraftBuilding) : e.buildings,
+    meta: { ...e.meta, ...d.meta },
+  };
+}
+
 function loadDraft(): Draft {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
-    if (raw) {
-      const d = JSON.parse(raw) as Partial<Draft>;
-      const e = emptyDraft();
-      return {
-        caseId: d.caseId ?? e.caseId,
-        site: { ...e.site, ...d.site },
-        buildings: d.buildings?.length ? d.buildings.map(fromDraftBuilding) : e.buildings,
-        meta: { ...e.meta, ...d.meta },
-      };
-    }
+    if (raw) return parseDraft(JSON.parse(raw) as Partial<Draft>);
     const legacy = localStorage.getItem(LEGACY_DRAFT_KEY);
     if (legacy) return fromLegacyDraft(legacy);
   } catch {
@@ -171,6 +173,58 @@ function storeDraft(d: Draft | null) {
   }
 }
 
+/**
+ * 編集中の下書き(案件ごと)。「保存」を押さずに画面を離れても入力が消えないよう端末内に退避し、
+ * 次に編集画面を開いたときに復元する。保存・「編集前に戻す」・案件の削除で破棄する(利用者の指示:2026年12月15日)
+ */
+const editDraftKey = (caseId: string) => `editCaseDraft:${caseId}`;
+
+interface EditDraft {
+  draft: Draft;
+  /** 編集中に外した保存済みの写真(「保存」したときに削除する) */
+  removedPhotos: string[];
+}
+
+function loadEditDraft(caseId: string): EditDraft | null {
+  try {
+    const raw = localStorage.getItem(editDraftKey(caseId));
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Partial<EditDraft>;
+    if (!d.draft) return null;
+    return { draft: parseDraft({ ...d.draft, caseId }), removedPhotos: d.removedPhotos ?? [] };
+  } catch {
+    return null;
+  }
+}
+
+function storeEditDraft(caseId: string, d: EditDraft | null) {
+  try {
+    if (d) localStorage.setItem(editDraftKey(caseId), JSON.stringify(d));
+    else localStorage.removeItem(editDraftKey(caseId));
+  } catch {
+    // 保存できなくても入力は継続できる
+  }
+}
+
+/** 保存済みの案件を入力フォームの形に */
+function fromCase(c: InspectionCase): Draft {
+  return {
+    caseId: c.id,
+    site: toSiteForm(c.site),
+    buildings: c.buildings.map(toBuildingForm),
+    meta: {
+      inspectionDate: c.inspectionDate,
+      inspectors: c.inspectors.length ? c.inspectors : [{ rank: '', name: '' }],
+      office: c.office ?? loadOffice(),
+    },
+  };
+}
+
+/** 下書きに含まれる写真ID(増改築・有効開口部) */
+function collectPhotoIds(d: Draft): string[] {
+  return d.buildings.flatMap(buildingInfoPhotoIds);
+}
+
 /** 表示用の棟名 */
 const tabName = (b: BuildingFormState, i: number) => b.label.trim() || `第${i + 1}棟`;
 
@@ -186,28 +240,37 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
   const [pendingPhotos, setPendingPhotos] = useState<Record<string, number>>({});
   /** 編集中に外した保存済みの写真(「保存」したときに削除する) */
   const [removedPhotos, setRemovedPhotos] = useState<string[]>([]);
+  /** 編集前の内容(JSON)。これと違うときだけ編集中の下書きを残す */
+  const [original, setOriginal] = useState<string | null>(null);
+  /** 保存していない編集内容を復元したか */
+  const [restored, setRestored] = useState(false);
 
   useEffect(() => {
     if (!isEdit) return;
     void getCase(caseId).then((c) => {
       if (!c) return setNotFound(true);
       setExisting(c);
-      setDraft({
-        caseId: c.id,
-        site: toSiteForm(c.site),
-        buildings: c.buildings.map(toBuildingForm),
-        meta: {
-          inspectionDate: c.inspectionDate,
-          inspectors: c.inspectors.length ? c.inspectors : [{ rank: '', name: '' }],
-          office: c.office ?? loadOffice(),
-        },
-      });
+      const base = fromCase(c);
+      setOriginal(JSON.stringify(base));
+      const saved = loadEditDraft(c.id);
+      if (saved && JSON.stringify(saved.draft) !== JSON.stringify(base)) {
+        setDraft(saved.draft);
+        setRemovedPhotos(saved.removedPhotos);
+        setRestored(true);
+      } else {
+        setDraft(base);
+      }
     });
   }, [caseId, isEdit]);
 
   useEffect(() => {
-    if (!isEdit && draft) storeDraft(draft);
-  }, [draft, isEdit]);
+    if (!draft) return;
+    if (!isEdit) return storeDraft(draft);
+    // 編集画面:編集前から変わっていれば下書きとして残す(戻っても消えない)
+    if (original === null) return;
+    const changed = JSON.stringify(draft) !== original || removedPhotos.length > 0;
+    storeEditDraft(draft.caseId, changed ? { draft, removedPhotos } : null);
+  }, [draft, isEdit, original, removedPhotos]);
 
   const validation = useMemo(() => {
     if (!draft) return null;
@@ -326,6 +389,7 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
           return;
         }
         await saveCase(next);
+        storeEditDraft(existing.id, null);
         await Promise.all([...removedPhotos, ...removedPhotoIds].map((id) => deletePhoto(id).catch(() => undefined)));
         navigate(paths.check(existing.id), { replace: true });
       } else {
@@ -354,7 +418,21 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
     if (!existing) return;
     if (!confirm(`「${existing.site.name}」を削除しますか?\nこの操作は取り消せません。`)) return;
     await deleteCase(existing.id);
+    storeEditDraft(existing.id, null);
     navigate(paths.list(), { replace: true });
+  };
+
+  /** 保存していない編集内容を捨てて、保存済みの内容に戻す */
+  const revert = () => {
+    if (!existing || !confirm('保存していない編集内容を破棄して、保存済みの内容に戻しますか?')) return;
+    // 編集中に追加した写真(保存済みの案件に無いもの)は削除する
+    const before = new Set(existing.buildings.flatMap(buildingInfoPhotoIds));
+    void Promise.all(collectPhotoIds(draft).filter((id) => !before.has(id)).map((id) => deletePhoto(id).catch(() => undefined)));
+    storeEditDraft(existing.id, null);
+    setDraft(fromCase(existing));
+    setRemovedPhotos([]);
+    setRestored(false);
+    setShowErrors(false);
   };
 
   const siteErrors = showErrors ? validation.site.errors : {};
@@ -375,6 +453,14 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
         }
       />
       <main className="app-main">
+        {isEdit && restored && (
+          <div className="draft-notice" role="status">
+            <span>保存していない編集内容を復元しました。「保存」を押すと案件に反映されます。</span>
+            <button type="button" className="draft-revert" onClick={revert}>
+              編集前に戻す
+            </button>
+          </div>
+        )}
         <Section title="検査情報">
           <Field label="検査日" required error={dateError}>
             {(id) => (
