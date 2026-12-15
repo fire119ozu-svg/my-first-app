@@ -1216,3 +1216,27 @@ fieldset.item-field > legend + * { clear: both; }
 /* 有効開口部の床からの高さ(1欄だけなので幅の半分) */
 .opening-sill { grid-template-columns: 1fr 1fr; margin-top: 6px; }
 .opening-warn { color: var(--color-ng); }
+
+/* 編集画面:保存していない編集内容を復元したときのお知らせ */
+.draft-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #e8f1ff;
+  color: #0b4a9e;
+  font-size: 0.85rem;
+}
+.draft-notice > span { flex: 1; }
+.draft-revert {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #0b4a9e;
+  border-radius: 8px;
+  background: #fff;
+  color: #0b4a9e;
+  font-size: 0.85rem;
+}
