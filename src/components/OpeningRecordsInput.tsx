@@ -162,19 +162,16 @@ function OpeningRow(props: {
           </button>
         )}
       </div>
-      <div className="opening-kind" role="radiogroup" aria-label={`${label}の種類`}>
-        {OPENING_KINDS.map((k) => (
-          <button
-            key={k.value}
-            type="button"
-            role="radio"
-            aria-checked={o.kind === k.value}
-            className={`chip${o.kind === k.value ? ' on' : ''}`}
-            onClick={() => onChange({ ...o, kind: k.value as OpeningKind })}
-          >
-            {k.label}
-          </button>
-        ))}
+      {/* 種類はリストから選ぶ(FIX・自動ドアを追加:利用者の指示 2026年12月15日) */}
+      <div className="opening-kind">
+        <select aria-label={`${label}の種類`} value={o.kind} onChange={(e) => onChange({ ...o, kind: e.target.value as OpeningKind })}>
+          {OPENING_KINDS.map((k) => (
+            <option key={k.value} value={k.value}>
+              {k.label}
+            </option>
+          ))}
+        </select>
+        <small className="field-hint">{OPENING_KINDS.find((k) => k.value === o.kind)?.hint}</small>
       </div>
       <div className="opening-grid">
         {num('width', '幅', 'cm')}

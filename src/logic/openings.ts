@@ -13,10 +13,16 @@ import type { FloorKey, OpeningDirection, OpeningFloorRecord, OpeningKind, Windo
 import { newId } from './inspectionCase';
 import { parseNumber } from './number';
 
-export const OPENING_KINDS: { value: OpeningKind; label: string; hint: string }[] = [
-  { value: 'sliding', label: '引き違い(幅1/2)', hint: '開く部分(幅の1/2)で計算' },
-  { value: 'full', label: '全面', hint: '開き戸・開き窓、容易に破壊できるガラスのはめ殺し窓など' },
+/** 開口部の種類(画面ではリストから選ぶ)。short は算定書の種別欄の表記 */
+export const OPENING_KINDS: { value: OpeningKind; label: string; short: string; hint: string }[] = [
+  { value: 'sliding', label: '引き違い(幅1/2)', short: '引き違い', hint: '開く部分(幅の1/2)で計算します' },
+  { value: 'full', label: '全面(開き戸・開き窓など)', short: '全面', hint: '幅×高さの全面で計算します' },
+  { value: 'fix', label: 'FIX(はめ殺し窓)', short: 'FIX', hint: '容易に破壊できるガラスのもの。全面で計算します' },
+  { value: 'autoDoor', label: '自動ドア', short: '自動ドア', hint: '開いたときの有効寸法を入力してください。全面で計算します' },
 ];
+
+/** 算定書の種別欄の表記(例:引き違い、FIX) */
+export const openingKindShort = (k: OpeningKind) => OPENING_KINDS.find((x) => x.value === k)?.short ?? k;
 
 export const OPENING_DIRECTIONS: OpeningDirection[] = ['東', '西', '南', '北', '北東', '北西', '南東', '南西'];
 
@@ -25,7 +31,8 @@ export function openingPlace(o: Pick<WindowOpening, 'direction' | 'location'>): 
   return [o.direction ? `${o.direction}面` : '', o.location.trim()].filter(Boolean).join(' ');
 }
 
-export const openingKindLabel = (k: OpeningKind) => OPENING_KINDS.find((x) => x.value === k)?.label ?? k;
+/** Excel の記録の表記(例:引き違い(幅1/2)、FIX) */
+export const openingKindLabel = (k: OpeningKind) => (k === 'sliding' ? '引き違い(幅1/2)' : openingKindShort(k));
 
 /** 寸法が入力済みの開口部 */
 type MeasuredSize = { kind: OpeningKind; width: number; height: number };
