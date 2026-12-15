@@ -743,7 +743,10 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
         return comment ? estimateLines(`写真${i + j + 1} ${comment}`, PHOTO_COL_WIDTH) + 1 : 1;
       }),
     );
-    return { pair, sizes, photoPt: rowPx * 0.75, captionPt: captionLines * LINE_HEIGHT + 4 };
+    // 写真が1枚だけの行は、撮影日時・コメントを写真の右(空いている列)の上端に書き、説明の行を作らない
+    // (説明の行の分だけ組が短くなる。利用者の提案:2026年12月15日)
+    const beside = pair.length === 1;
+    return { pair, sizes, beside, photoPt: rowPx * 0.75, captionPt: beside ? 0 : captionLines * LINE_HEIGHT + 4 };
   };
   const memoHeight = (memo: string) => Math.max(18, estimateLines(memo, PHOTO_COL_WIDTH * 2) * LINE_HEIGHT + 4);
 
@@ -780,7 +783,7 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
     }
 
     for (let i = 0; i < photos.length; i += 2) {
-      const { pair, sizes, photoPt, captionPt } = i === 0 ? first : layoutPair(photos, i, captions);
+      const { pair, sizes, beside, photoPt, captionPt } = i === 0 ? first : layoutPair(photos, i, captions);
       if (i > 0) keepTogether(photoPt + captionPt, r);
       ws.getRow(r).height = photoPt;
       pair.forEach((p, j) => {
@@ -794,7 +797,7 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
           ext: sizes[j],
           editAs: 'oneCell',
         });
-        const cap = ws.getCell(r + 1, j + 1);
+        const cap = beside ? ws.getCell(r, 2) : ws.getCell(r + 1, j + 1);
         const comment = captions[p.id]?.trim() ?? '';
         const date = new Date(p.createdAt).toLocaleString('ja-JP');
         // コメント(場所など)を主に、日時は補足として表示
@@ -809,6 +812,10 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
         if (!comment) cap.font = { name: FONT, size: 9, color: { argb: 'FF6E6E73' } };
         cap.alignment = { vertical: 'top', wrapText: true };
       });
+      if (beside) {
+        r += 1;
+        continue;
+      }
       ws.getRow(r + 1).height = captionPt;
       r += 2;
     }

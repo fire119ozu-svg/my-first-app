@@ -161,7 +161,7 @@ describe('buildWorkbook with photos', () => {
     const wb = buildWorkbook(ExcelJS, c, { photos });
     const ws = wb.getWorksheet('写真')!;
     expect(ws.getImages()).toHaveLength(photos.length);
-    const breaks = ws.rowBreaks.map((x) => x.id);
+    const breaks = (ws as unknown as { rowBreaks: { id: number }[] }).rowBreaks.map((x) => x.id);
     expect(breaks.length).toBeGreaterThan(0);
     // 改ページの次の行は見出し(結合された見出しの行)で、写真の行ではない
     for (const id of breaks) expect(String(ws.getCell(id + 1, 1).value ?? '')).toMatch(/判定:/);
@@ -208,6 +208,13 @@ describe('buildWorkbook with photos', () => {
       const rowPx = (ws.getRow(range.tl.nativeRow + 1).height ?? 0) / 0.75;
       expect(rowPx).toBeGreaterThanOrEqual(range.ext.height * 1.1);
     }
+    // 1枚だけの行は、撮影日時を写真の右の列(同じ行)に書く。2枚の行は写真の下の行
+    const rowsOf = ws.getImages().map((im) => (im.range as unknown as { tl: { nativeRow: number; nativeCol: number } }).tl);
+    const single = rowsOf.filter((t) => rowsOf.filter((u) => u.nativeRow === t.nativeRow).length === 1);
+    expect(single.length).toBe(2);
+    for (const t of single) expect(String(ws.getCell(t.nativeRow + 1, 2).value)).toMatch(/^写真\d 2026\/11\/27/);
+    const paired = rowsOf.find((t) => t.nativeCol === 1)!;
+    expect(String(ws.getCell(paired.nativeRow + 2, 1).value)).toMatch(/^写真1 /);
 
     const list = wb.getWorksheet('チェックリスト')!;
     const fu = findRow(list, (v) => String(v[2] ?? '').includes('(FU-001)'))!;
