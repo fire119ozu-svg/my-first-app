@@ -647,7 +647,10 @@ fieldset.item-field > legend + * { clear: both; }
 /* ---------- 役職・氏名 ---------- */
 .person-field { margin: 0 0 14px; padding: 0; border: none; min-width: 0; }
 .person-field > legend { padding: 0; }
-.person-row { display: grid; grid-template-columns: 2fr 3fr; gap: 8px; }
+.person-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+/* 氏名は姓・名の2つの欄(様式に姓と名の間を1字あけて書くため) */
+.name-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.name-pair > div { min-width: 0; }
 .person-row > div { min-width: 0; }
 .sub-label { display: block; margin-bottom: 2px; color: var(--color-muted); font-size: 0.75rem; }
 .person-field input[type='text'] {
