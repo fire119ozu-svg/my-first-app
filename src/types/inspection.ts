@@ -361,9 +361,12 @@ export type ItemFieldValue = string | Record<FloorKey, string>;
 /**
  * 有効開口部の計上方法。
  * - sliding:引き違い窓など。開く部分(幅の1/2)を有効とする
- * - full:開き戸・開き窓、容易に破壊できるガラスのはめ殺し窓など、全面を有効とする
+ * - full:開き戸・開き窓など、全面を有効とする
+ * - fix:FIX(はめ殺し窓。容易に破壊できるガラスのもの)。全面を有効とする
+ * - autoDoor:自動ドア。入力した寸法(開いたときの有効寸法)の全面を有効とする
+ * (FIX・自動ドアは利用者の指示で追加:2026年12月15日)
  */
-export type OpeningKind = 'sliding' | 'full';
+export type OpeningKind = 'sliding' | 'full' | 'fix' | 'autoDoor';
 
 /** 開口部の方角 */
 export type OpeningDirection = '東' | '西' | '南' | '北' | '北東' | '北西' | '南東' | '南西';

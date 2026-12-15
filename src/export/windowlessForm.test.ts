@@ -31,6 +31,9 @@ describe('普通階・無窓階算定書', () => {
       place: '南面 事務室', sill: '', size: '1.80×1.30×4箇所\n(有効 0.90×1.30)', subtotal: 4.68, kind: '引き違い\n(大型開口部)',
     });
     expect(openingRow(opening({ kind: 'full', width: 90, height: 200 })).kind).toBe('全面\n(大型開口部)');
+    // FIX・自動ドアは全面で計算し、種別欄にそのまま書く
+    expect(openingRow(opening({ kind: 'fix', width: 90, height: 200 }))).toMatchObject({ kind: 'FIX\n(大型開口部)', subtotal: 1.8 });
+    expect(openingRow(opening({ kind: 'autoDoor', width: 160, height: 200 }))).toMatchObject({ kind: '自動ドア\n(大型開口部)', subtotal: 3.2 });
     expect(openingRow(opening({ sillHeight: 85 })).sill).toBe('0.85');
     expect(openingRow(opening({ width: 80 })).subtotal).toBe(0); // 有効幅40cm
     expect(openingRow(opening({ width: undefined })).subtotal).toBe('');

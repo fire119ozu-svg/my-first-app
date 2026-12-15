@@ -9,7 +9,7 @@
 import type ExcelJS from 'exceljs';
 import { floorLabel } from '../logic/floors';
 import { buildingName } from '../logic/inspectionCase';
-import { effectiveSize, isEffectiveOpening, isLargeOpening, isMeasured, judgeRecord, openingPlace } from '../logic/openings';
+import { effectiveSize, isEffectiveOpening, isLargeOpening, isMeasured, judgeRecord, openingKindShort, openingPlace } from '../logic/openings';
 import type { InspectionCase, OpeningFloorRecord, WindowOpening } from '../types/inspection';
 import { circleText, P_GOTHIC_NARROW } from './shapes';
 
@@ -87,7 +87,7 @@ const meter = (cm: number) => (cm / 100).toFixed(2);
 
 /** 表の1行分(位置・幅×高さ・小計・種別) */
 export function openingRow(o: WindowOpening): { place: string; sill: string; size: string; subtotal: number | ''; kind: string } {
-  const kind = o.kind === 'sliding' ? '引き違い' : '全面';
+  const kind = openingKindShort(o.kind);
   const place = openingPlace(o);
   const sill = o.sillHeight === undefined ? '' : meter(o.sillHeight);
   if (!isMeasured(o)) return { place, sill, size: `寸法未入力${o.count > 1 ? `(${o.count}箇所)` : ''}`, subtotal: '', kind };
