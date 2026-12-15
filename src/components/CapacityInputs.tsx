@@ -25,9 +25,9 @@ function TotalRow({ summary, note }: { summary: CapacitySummary; note?: string }
   );
 }
 
-/** 収容人員が未入力のときの警告(任意入力。現場で聞き取って入力する) */
+/** 収容人員が未入力のときの警告(任意入力。現場で聞き取って入力する。0人と入力した場合は出さない) */
 function MissingWarning({ summary }: { summary: CapacitySummary }) {
-  if (summary.total !== null && summary.total > 0) return null;
+  if (summary.total !== null) return null;
   return (
     <p className="capacity-notice" role="status">
       収容人員が未入力です。現場で聞き取って入力してください(避難器具などの抽出・台帳に使います)。

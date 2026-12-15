@@ -492,7 +492,13 @@ function normalizeRenovation(r: RenovationForm, area: number | undefined): Renov
   };
 }
 
-/** 収容人員が未入力か(任意入力のため、未入力の棟は画面で警告する) */
-export function capacityMissing(b: Pick<BuildingInfo, 'capacity'>): boolean {
-  return !(b.capacity > 0);
+/**
+ * 収容人員が未入力か(任意入力のため、未入力の棟は画面で警告する)。
+ * 0人と入力した場合(駐輪場など)は入力済みとして警告しない(利用者の指示:2026年12月15日)。
+ * 未入力の棟は0人として保存するため、階ごと(16項はテナント)に入力があるかで見分ける。
+ */
+export function capacityMissing(b: Pick<BuildingInfo, 'capacity'> & Partial<Pick<BuildingInfo, 'floorCapacities' | 'tenants'>>): boolean {
+  if (b.capacity > 0) return false;
+  if (Object.keys(b.floorCapacities ?? {}).length > 0) return false;
+  return !(b.tenants ?? []).some((t) => t.capacity !== undefined);
 }
