@@ -92,12 +92,16 @@ describe('official forms', () => {
       expect(plainWs.getCell(45, 2).border?.top?.color?.argb).toBe('FF595959');
       // 備考欄がある
       expect(plain).toContain('備\n考');
-      // 押印欄は印刷で約1.5cm(1ページに合わせる縮小率87%で割り戻した高さ)
-      const stamp = (ws.getRow(2).height ?? 0) * 0.87;
+      // 押印欄は約1.5cm
+      const stamp = ws.getRow(2).height ?? 0;
       expect(stamp).toBeGreaterThanOrEqual(36);
       expect(stamp).toBeLessThanOrEqual(46);
-      // 原本と同じ方眼(列幅13px・行の高さ9.75pt)で、印刷範囲は A〜BF 列
-      expect(ws.getColumn(58).width).toBeCloseTo(13 / 7);
+      // 原本と同じ方眼(58列・行の高さ9.75pt)。列は12pxで、縮小せずに A4 縦に収まる
+      expect(ws.getColumn(58).width).toBeCloseTo(12 / 7);
+      let total = 0;
+      for (let r = 1; r <= ws.rowCount; r++) total += ws.getRow(r).height ?? 9.75;
+      expect(total).toBeLessThanOrEqual(842 - (0.4 + 0.4) * 72);
+      expect(((58 * 12) / 96) * 72).toBeLessThanOrEqual(595 - (0.5 + 0.5) * 72);
       expect(ws.getRow(10).height).toBe(9.75);
       expect(ws.pageSetup.printArea).toMatch(/^A1:BF\d+$/);
       // 交付用と行の高さ・各欄の位置がすべて同じ(宛名以下も下がらない)
