@@ -149,6 +149,24 @@ describe('buildWorkbook with photos', () => {
     id, itemId, data: JPEG, width: w, height: h, createdAt: '2026-11-27T01:23:00Z',
   });
 
+  it('写真シートは見出しと最初の写真が別のページに分かれないよう改ページする', async () => {
+    let c = sampleCase();
+    const ids = ['EQ-001', 'FU-001', 'EQ-001', 'FU-001', 'EQ-001'];
+    const photos: ExportPhoto[] = [];
+    for (const [n, id] of ids.entries()) {
+      c = addEntryPhoto(c, K(id), `q${n}`);
+      photos.push(photo(`q${n}`, id, 1200, 1600)); // 縦撮り(高さ250px)
+    }
+    // 読み込み側は改ページを読まないので、書き出す前のブックで確かめる
+    const wb = buildWorkbook(ExcelJS, c, { photos });
+    const ws = wb.getWorksheet('写真')!;
+    expect(ws.getImages()).toHaveLength(photos.length);
+    const breaks = ws.rowBreaks.map((x) => x.id);
+    expect(breaks.length).toBeGreaterThan(0);
+    // 改ページの次の行は見出し(結合された見出しの行)で、写真の行ではない
+    for (const id of breaks) expect(String(ws.getCell(id + 1, 1).value ?? '')).toMatch(/判定:/);
+  });
+
   it('adds a photo sheet with embedded images and counts in the checklist', async () => {
     let c = sampleCase();
     c = addEntryPhoto(c, K('FU-001'), 'p1');

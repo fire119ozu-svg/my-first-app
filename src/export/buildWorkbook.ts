@@ -658,6 +658,11 @@ function addBuildingSheet(wb: Workbook, ctx: Ctx) {
 /** 1枚あたりの表示枠(px)。2枚並べてA4縦に収まる大きさ */
 const PHOTO_BOX = { width: 330, height: 250 };
 const PHOTO_COL_WIDTH = 49; // ≒ 348px
+/**
+ * 写真シートの1ページに入れる高さ(pt)。A4縦(841.9pt)から上下の余白(0.5インチずつ)を除くと約770pt。
+ * 職場のPCの Excel は印刷で行の高さが数%変わるため、余裕を見て少なめにする
+ */
+const PHOTO_PAGE_HEIGHT = 720;
 
 function addPhotoSheet(wb: Workbook, ctx: Ctx) {
   const { c, rows, multi } = ctx;
@@ -721,8 +726,43 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
   ws.getCell('A1').font = { name: FONT, size: 14, bold: true };
   ws.getRow(1).height = 24;
 
+  /** 写真2枚(1行)ぶんの配置:写真の大きさ・写真の行と説明の行の高さ(pt) */
+  const layoutPair = (photos: ExportPhoto[], i: number, captions: Record<string, string>) => {
+    const pair = photos.slice(i, i + 2);
+    const sizes = pair.map((p) => {
+      const scale = Math.min(PHOTO_BOX.width / p.width, PHOTO_BOX.height / p.height, 1);
+      return { width: Math.round(p.width * scale), height: Math.round(p.height * scale) };
+    });
+    // 行の高さは写真より1割+12px高くする。職場のPC(画面の拡大率125%)の Excel では、印刷すると行が画面より数%低く計算され、
+    // 余裕が8pxだと写真が下の説明文に重なった(2026年12月15日、利用者の写真で確認)
+    const rowPx = Math.ceil(Math.max(...sizes.map((x) => x.height)) * 1.1) + 12;
+    const captionLines = Math.max(
+      1,
+      ...pair.map((p, j) => {
+        const comment = captions[p.id]?.trim() ?? '';
+        return comment ? estimateLines(`写真${i + j + 1} ${comment}`, PHOTO_COL_WIDTH) + 1 : 1;
+      }),
+    );
+    return { pair, sizes, photoPt: rowPx * 0.75, captionPt: captionLines * LINE_HEIGHT + 4 };
+  };
+  const memoHeight = (memo: string) => Math.max(18, estimateLines(memo, PHOTO_COL_WIDTH * 2) * LINE_HEIGHT + 4);
+
+  // 改ページ:見出し・説明と最初の写真が別のページに分かれないよう、入りきらないときは見出しの前で改ページする
+  // (写真3枚と説明2行の組で、見出しだけがページの下に残った:2026年12月15日、利用者の写真で確認)
+  let pageUsed = 24 + 15; // 1行目の標題と2行目の空き行
+  /** この高さ(pt)の塊を置く前に、ページに入りきらなければ前の行で改ページする */
+  const keepTogether = (height: number, nextRow: number) => {
+    if (pageUsed > 0 && pageUsed + height > PHOTO_PAGE_HEIGHT) {
+      ws.getRow(nextRow - 1).addPageBreak();
+      pageUsed = 0;
+    }
+    pageUsed += height;
+  };
+
   let r = 3;
   for (const { heading, headColor, memo, photos, captions } of groups) {
+    const first = layoutPair(photos, 0, captions);
+    keepTogether(20 + (memo.trim() ? memoHeight(memo) : 0) + first.photoPt + first.captionPt, r);
     ws.mergeCells(r, 1, r, 2);
     const head = ws.getCell(r, 1);
     head.value = heading;
@@ -735,20 +775,14 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
       const m = ws.getCell(r, 1);
       m.value = memo;
       style(m);
-      ws.getRow(r).height = Math.max(18, estimateLines(memo, PHOTO_COL_WIDTH * 2) * LINE_HEIGHT + 4);
+      ws.getRow(r).height = memoHeight(memo);
       r++;
     }
 
     for (let i = 0; i < photos.length; i += 2) {
-      const pair = photos.slice(i, i + 2);
-      const sizes = pair.map((p) => {
-        const scale = Math.min(PHOTO_BOX.width / p.width, PHOTO_BOX.height / p.height, 1);
-        return { width: Math.round(p.width * scale), height: Math.round(p.height * scale) };
-      });
-      // 行の高さは写真より1割+12px高くする。職場のPC(画面の拡大率125%)の Excel では、印刷すると行が画面より数%低く計算され、
-      // 余裕が8pxだと写真が下の説明文に重なった(2026年12月15日、利用者の写真で確認)
-      const rowPx = Math.ceil(Math.max(...sizes.map((s) => s.height)) * 1.1) + 12;
-      ws.getRow(r).height = rowPx * 0.75; // px → pt
+      const { pair, sizes, photoPt, captionPt } = i === 0 ? first : layoutPair(photos, i, captions);
+      if (i > 0) keepTogether(photoPt + captionPt, r);
+      ws.getRow(r).height = photoPt;
       pair.forEach((p, j) => {
         const imageId = wb.addImage({
           // ExcelJS はブラウザでは ArrayBuffer も受け付ける(型定義は Node の Buffer)
@@ -775,17 +809,11 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
         if (!comment) cap.font = { name: FONT, size: 9, color: { argb: 'FF6E6E73' } };
         cap.alignment = { vertical: 'top', wrapText: true };
       });
-      const captionLines = Math.max(
-        1,
-        ...pair.map((p, j) => {
-          const comment = captions[p.id]?.trim() ?? '';
-          return comment ? estimateLines(`写真${i + j + 1} ${comment}`, PHOTO_COL_WIDTH) + 1 : 1;
-        }),
-      );
-      ws.getRow(r + 1).height = captionLines * LINE_HEIGHT + 4;
+      ws.getRow(r + 1).height = captionPt;
       r += 2;
     }
     r++;
+    pageUsed += 15; // 組の間の空き行
   }
   printSetup(ws);
   ws.pageSetup.orientation = 'portrait';
