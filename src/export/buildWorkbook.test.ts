@@ -151,21 +151,22 @@ describe('buildWorkbook with photos', () => {
 
   it('写真シートは1ページに3組入れ、見出しと最初の写真が別のページに分かれないよう改ページする', async () => {
     let c = sampleCase();
-    // 7項目に縦撮りの写真を1枚ずつ(説明1行)
+    // 7項目に縦撮りの写真を1枚ずつ(説明1行、写真の下にコメントと撮影日時)
     const ids = allEntryKeys(c).slice(0, 7);
     const photos: ExportPhoto[] = [];
     for (const [n, key] of ids.entries()) {
       c = updateEntry(c, key, { memo: 'FIX 211×253cm×8箇所' });
       c = addEntryPhoto(c, key, `q${n}`);
       photos.push(photo(`q${n}`, key.split(':').pop()!, 1200, 1600));
+      c = setPhotoCaption(c, key, `q${n}`, '南面 事務室'); // 撮影日時の上にコメント(説明が2行)
     }
     // 読み込み側は改ページを読まないので、書き出す前のブックで確かめる
     const wb = buildWorkbook(ExcelJS, c, { photos });
     const ws = wb.getWorksheet('写真')!;
     expect(ws.getImages()).toHaveLength(7);
     const breaks = (ws as unknown as { rowBreaks: { id: number }[] }).rowBreaks.map((x) => x.id);
-    // 1組=見出し・説明・写真・空き行の4行。3組ごとに改ページ(1ページ目は標題の2行あり)
-    expect(breaks).toEqual([2 + 4 * 3, 2 + 4 * 6]);
+    // 1組=見出し・説明・写真・撮影日時・空き行の5行。3組ごとに改ページ(1ページ目は標題の2行あり)
+    expect(breaks).toEqual([2 + 5 * 3, 2 + 5 * 6]);
     // 改ページの次の行は見出しで、写真の行ではない
     for (const id of breaks) expect(String(ws.getCell(id + 1, 1).value ?? '')).toMatch(/判定:/);
   });
@@ -203,21 +204,14 @@ describe('buildWorkbook with photos', () => {
 
     // 縦長写真は枠の高さに合わせて縮小(縦横比を維持)
     const ext = ws.getImages().map((im) => (im.range as unknown as { ext: { width: number; height: number } }).ext);
-    expect(ext).toContainEqual({ width: 150, height: 200 });
-    expect(ext).toContainEqual({ width: 267, height: 200 });
+    expect(ext).toContainEqual({ width: 120, height: 160 });
+    expect(ext).toContainEqual({ width: 213, height: 160 });
     // 写真の行は写真より1割以上高い(職場のPCの印刷で説明文に重ならないように)
     for (const im of ws.getImages()) {
       const range = im.range as unknown as { tl: { nativeRow: number }; ext: { height: number } };
       const rowPx = (ws.getRow(range.tl.nativeRow + 1).height ?? 0) / 0.75;
       expect(rowPx).toBeGreaterThanOrEqual(range.ext.height * 1.1);
     }
-    // 1枚だけの行は、撮影日時を写真の右の列(同じ行)に書く。2枚の行は写真の下の行
-    const rowsOf = ws.getImages().map((im) => (im.range as unknown as { tl: { nativeRow: number; nativeCol: number } }).tl);
-    const single = rowsOf.filter((t) => rowsOf.filter((u) => u.nativeRow === t.nativeRow).length === 1);
-    expect(single.length).toBe(2);
-    for (const t of single) expect(String(ws.getCell(t.nativeRow + 1, 2).value)).toMatch(/^写真\d 2026\/11\/27/);
-    const paired = rowsOf.find((t) => t.nativeCol === 1)!;
-    expect(String(ws.getCell(paired.nativeRow + 2, 1).value)).toMatch(/^写真1 /);
 
     const list = wb.getWorksheet('チェックリスト')!;
     const fu = findRow(list, (v) => String(v[2] ?? '').includes('(FU-001)'))!;

@@ -656,9 +656,9 @@ function addBuildingSheet(wb: Workbook, ctx: Ctx) {
 // ---------------------------------------------------------------------------
 
 /** 1枚あたりの表示枠(px)。2枚並べてA4縦に収まる大きさ */
-// 写真の枠(px)。縦撮りでも1ページ(A4縦)に3組(見出し・説明・写真)入るよう、高さは200px
-// (250pxでは2組しか入らなかった。利用者の指示:2026年12月15日)
-const PHOTO_BOX = { width: 330, height: 200 };
+// 写真の枠(px)。縦撮りでも1ページ(A4縦)に3組(見出し・説明1行・写真・その下の撮影日時)入るよう、高さは160px
+// (250pxでは2組しか入らなかった。3組とも写真のコメント(1行)があっても入る。利用者の指示:2026年12月15日)
+const PHOTO_BOX = { width: 330, height: 160 };
 const PHOTO_COL_WIDTH = 49; // ≒ 348px
 /**
  * 写真シートの1ページに入れる高さ(pt)。A4縦(841.9pt)から上下の余白(0.5インチずつ)を除くと約770pt。
@@ -745,10 +745,7 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
         return comment ? estimateLines(`写真${i + j + 1} ${comment}`, PHOTO_COL_WIDTH) + 1 : 1;
       }),
     );
-    // 写真が1枚だけの行は、撮影日時・コメントを写真の右(空いている列)の上端に書き、説明の行を作らない
-    // (説明の行の分だけ組が短くなる。利用者の提案:2026年12月15日)
-    const beside = pair.length === 1;
-    return { pair, sizes, beside, photoPt: rowPx * 0.75, captionPt: beside ? 0 : captionLines * LINE_HEIGHT + 4 };
+    return { pair, sizes, photoPt: rowPx * 0.75, captionPt: captionLines * LINE_HEIGHT + 4 };
   };
   const memoHeight = (memo: string) => Math.max(18, estimateLines(memo, PHOTO_COL_WIDTH * 2) * LINE_HEIGHT + 4);
 
@@ -785,7 +782,7 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
     }
 
     for (let i = 0; i < photos.length; i += 2) {
-      const { pair, sizes, beside, photoPt, captionPt } = i === 0 ? first : layoutPair(photos, i, captions);
+      const { pair, sizes, photoPt, captionPt } = i === 0 ? first : layoutPair(photos, i, captions);
       if (i > 0) keepTogether(photoPt + captionPt, r);
       ws.getRow(r).height = photoPt;
       pair.forEach((p, j) => {
@@ -799,7 +796,7 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
           ext: sizes[j],
           editAs: 'oneCell',
         });
-        const cap = beside ? ws.getCell(r, 2) : ws.getCell(r + 1, j + 1);
+        const cap = ws.getCell(r + 1, j + 1);
         const comment = captions[p.id]?.trim() ?? '';
         const date = new Date(p.createdAt).toLocaleString('ja-JP');
         // コメント(場所など)を主に、日時は補足として表示
@@ -814,10 +811,6 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
         if (!comment) cap.font = { name: FONT, size: 9, color: { argb: 'FF6E6E73' } };
         cap.alignment = { vertical: 'top', wrapText: true };
       });
-      if (beside) {
-        r += 1;
-        continue;
-      }
       ws.getRow(r + 1).height = captionPt;
       r += 2;
     }
