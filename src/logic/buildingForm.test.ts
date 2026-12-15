@@ -114,6 +114,11 @@ describe('validateBuildingForm', () => {
     expect(blank.building).toMatchObject({ capacity: 0, floorCapacities: {} });
     expect(capacityMissing(blank.building!)).toBe(true);
     expect(capacityMissing({ capacity: 10 })).toBe(false);
+    // 0人と入力した場合は入力済み(警告しない)
+    const zero = validateBuildingForm({ ...valid, floorCapacities: { '1': '0' } }).building!;
+    expect(zero).toMatchObject({ capacity: 0, floorCapacities: { '1': 0 } });
+    expect(capacityMissing(zero)).toBe(false);
+    expect(capacityMissing({ capacity: 0, floorCapacities: {}, tenants: [{ id: 't', name: '', usage: '15', floor: '', capacity: 0 }] })).toBe(false);
     // 未入力で保存した棟を開き直しても「以前は合計のみ」の案内は出さない
     expect(toBuildingForm(blank.building!).capacityFallback).toBeNull();
   });
