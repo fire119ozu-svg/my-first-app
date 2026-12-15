@@ -9,13 +9,13 @@ import { collectFindings } from './officialForms';
 const site: SiteInfo = {
   name: '〇〇ビル',
   address: '高知市〇〇町1番1号',
-  representative: { org: '〇〇株式会社', title: '代表取締役', name: '高知太郎' },
-  witness: { org: '〇〇株式会社', title: '総務部', name: '土佐花子' },
+  representative: { org: '〇〇株式会社', title: '代表取締役', name: '高知 太郎' },
+  witness: { org: '〇〇株式会社', title: '総務部', name: '土佐　花子' },
 };
 const meta = {
   inspectionDate: '2026-11-27',
   inspectors: [
-    { rank: '消防司令補', name: '消防太郎' },
+    { rank: '消防司令補', name: '消防  太郎' },
     { rank: '消防士', name: '山田' },
   ],
   office: { department: '高知市中央消防署特別消防第1係', phone: '0888560000' },
@@ -54,7 +54,8 @@ describe('official forms', () => {
     expect(names).not.toContain('指導事項');
     expect(names).not.toContain('改善計画・結果報告書');
     const all = texts(wb.getWorksheet('査察結果通知書')!).join('|');
-    expect(all).toContain('令和８年11月27日消防法第４条により立入検査を実施したところ、特に火災予防上の不備事項がなかったので通知します。');
+    // 本文は原本と同じく1行ずつのセルに分けて書く(1行約47字)
+    expect(texts(wb.getWorksheet('査察結果通知書')!).join('')).toContain('令和８年11月27日消防法第４条により立入検査を実施したところ、特に火災予防上の不備事項がなかったので通知します。');
     // 指導事項が無い場合は様式第4号の2
     expect(texts(wb.getWorksheet('査察結果通知書')!)).toContain('様式第４号の２');
     expect(texts(wb.getWorksheet('査察結果通知書')!)).not.toContain('様式第４号');
@@ -77,30 +78,34 @@ describe('official forms', () => {
       // 決裁欄以外は同じ内容
       const roles = ['係', '主任', '係長', '統括', '副所長', '署長'];
       expect(approval.filter((t) => t && !roles.includes(t))).toEqual(plain.filter(Boolean));
-      // 決裁欄は用紙の最上部・様式番号の上(1行目の1〜6列目)、押印欄は2行目
+      // 決裁欄は用紙の最上部・様式番号の上(1行目。1項目5列)、押印欄は2行目
       const ws = wb.getWorksheet('査察結果通知書(決裁用)')!;
       const plainWs = wb.getWorksheet('査察結果通知書')!;
       expect(ws.getCell(1, 1).value).toBe('係');
-      expect(ws.getCell(1, 6).value).toBe('署長');
+      expect(ws.getCell(1, 26).value).toBe('署長');
       expect(String(ws.getCell(4, 1).value)).toMatch(/^様式第４号/);
       // 様式の字体は ＭＳ 明朝
       expect(ws.getCell(4, 1).font?.name).toBe('ＭＳ 明朝');
       expect(plainWs.getCell(4, 1).font?.name).toBe('ＭＳ 明朝');
       // 決裁欄と通知書の枠は濃い灰色の細線
       expect(ws.getCell(1, 1).border?.top?.color?.argb).toBe('FF595959');
-      expect(plainWs.getCell(21, 1).border?.top?.color?.argb).toBe('FF595959');
+      expect(plainWs.getCell(45, 2).border?.top?.color?.argb).toBe('FF595959');
       // 備考欄がある
       expect(plain).toContain('備\n考');
-      // 押印欄は約1.5cm
-      const stamp = ws.getRow(2).height ?? 0;
+      // 押印欄は印刷で約1.5cm(1ページに合わせる縮小率87%で割り戻した高さ)
+      const stamp = (ws.getRow(2).height ?? 0) * 0.87;
       expect(stamp).toBeGreaterThanOrEqual(36);
       expect(stamp).toBeLessThanOrEqual(46);
+      // 原本と同じ方眼(列幅13px・行の高さ9.75pt)で、印刷範囲は A〜BF 列
+      expect(ws.getColumn(58).width).toBeCloseTo(13 / 7);
+      expect(ws.getRow(10).height).toBe(9.75);
+      expect(ws.pageSetup.printArea).toMatch(/^A1:BF\d+$/);
       // 交付用と行の高さ・各欄の位置がすべて同じ(宛名以下も下がらない)
       expect(ws.rowCount).toBe(plainWs.rowCount);
       for (let r = 1; r <= plainWs.rowCount; r++) {
         expect(ws.getRow(r).height, `row ${r}`).toBe(plainWs.getRow(r).height);
-        for (let col = 8; col <= 10; col++) expect(ws.getCell(r, col).value, `${r},${col}`).toEqual(plainWs.getCell(r, col).value);
-        if (r >= 3) expect(ws.getCell(r, 1).value, `row ${r}`).toEqual(plainWs.getCell(r, 1).value);
+        // 決裁欄(1〜2行目)より下は全列が同じ
+        if (r >= 3) for (let col = 1; col <= 58; col++) expect(ws.getCell(r, col).value, `${r},${col}`).toEqual(plainWs.getCell(r, col).value);
       }
     }
   });
@@ -111,23 +116,23 @@ describe('official forms', () => {
     const all = t.join('|');
     expect(t).toContain('様式第４号');
     expect(t).not.toContain('様式第４号の２');
-    // 発送番号と日付は同じ文字数(右寄せで左右の端がそろう)
-    const no = t.find((x) => x.startsWith('防第'))!;
-    const date = t.find((x) => x.startsWith('令和') && x.endsWith('日') && x.length < 15)!;
-    expect(no).toMatch(/^防第　+号$/);
-    expect(no.length).toBe(date.length);
+    // 発送番号・日付は原本どおり「防第」「号」「令和」「年」「月」「日」を別々のセルに(数字は空欄)
+    for (const w of ['防第', '号', '令和', '年', '月', '日']) expect(t).toContain(w);
     expect(t).toContain('高知市〇〇町１番１号');
     expect(t).toContain('〇〇株式会社');
-    expect(t).toContain('代表取締役　高知太郎　　様');
-    expect(t).toContain('　　所　属　高知市中央消防署特別消防第１係');
-    expect(t).toContain('　　査察員　消防司令補　消防太郎'); // 1人目の検査員のみ。見出しは標題の「通」にそろえる
+    expect(t).toContain('代表取締役　高知　太郎　様'); // 姓と名の間は全角1字
+    expect(t).toContain('所　属');
+    expect(t).toContain('　高知市中央消防署特別消防第１係');
+    expect(t).toContain('査察員');
+    expect(t).toContain('　消防司令補　消防　太郎'); // 1人目の検査員のみ
     expect(all).not.toContain('山田');
-    // 所在地・名称・立会者は見出しの右に1字あけて続ける
-    expect(t).toContain('所在地　高知市〇〇町１番１号');
-    expect(t).toContain('名　称　〇〇ビル');
-    expect(t).toContain('立会者　〇〇株式会社 総務部 土佐花子　様');
-    expect(all).toContain('別紙のとおり火災予防上の不備事項があるので、是正するよう指導します。');
-    expect(all).toContain('高知市中央消防署に提出してください。');
+    // 所在地・名称・立会者は見出しと値を別のセルに(原本どおり)
+    expect(t).toContain('所在地');
+    expect(t).toContain('　〇〇ビル');
+    expect(t).toContain('　〇〇株式会社　総務部　土佐　花子　様');
+    const joined = t.join('');
+    expect(joined).toContain('別紙のとおり火災予防上の不備事項があるので、是正するよう指導します。');
+    expect(joined).toContain('高知市中央消防署に提出してください。');
     expect(all).toContain('ＴＥＬ　088-856-0000'); // ハイフン無しで入力してもハイフンを入れる
   });
 
@@ -188,14 +193,14 @@ describe('official forms', () => {
     const t = texts(ws);
     expect(t).toContain('　高知市中央消防署長　　様');
     expect(t).toContain('〇〇ビル');
-    expect(t).toContain('代表取締役　高知太郎');
+    expect(t).toContain('代表取締役　高知　太郎');
     expect(t).toContain('　令和８年11月27日の消防法第４条に基づく指導事項の改修について、下記のとおり報告します。');
     expect(t).toContain('消火器について');
     expect(t).toContain('防炎物品の使用について');
     // 担当者氏名は査察員(検査員の1人目)
     let signer = '';
     ws.eachRow((row) => row.getCell(5).value === '担当者氏名' && (signer = String(row.getCell(8).value)));
-    expect(signer).toBe('消防司令補　消防太郎');
+    expect(signer).toBe('消防司令補　消防　太郎');
     // 結合セルは各セルが同じ値を返すため、行単位で数える
     let boxes = 0;
     ws.eachRow((row) => row.getCell(8).value === '□ 改修済  □ 改修計画' && boxes++);

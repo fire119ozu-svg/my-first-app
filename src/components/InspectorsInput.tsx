@@ -5,6 +5,7 @@
 import { useId, useState } from 'react';
 import { FIRE_RANKS } from '../data/ranks';
 import type { Inspector } from '../types/inspection';
+import { NameInputs } from './controls';
 
 const OTHER = '__other__';
 const isListed = (rank: string) => (FIRE_RANKS as readonly string[]).includes(rank);
@@ -52,18 +53,6 @@ function InspectorRow(props: {
             <option value={OTHER}>その他(入力)</option>
           </select>
         </div>
-        <div>
-          <label htmlFor={`${id}-name`} className="sub-label">
-            氏名
-          </label>
-          <input
-            id={`${id}-name`}
-            type="text"
-            aria-label={`${label}の氏名`}
-            value={value.name}
-            onChange={(e) => onChange({ ...value, name: e.target.value })}
-          />
-        </div>
         {removable && (
           <button type="button" className="inspector-remove" onClick={onRemove} aria-label={`${label}を削除`}>
             ×
@@ -80,6 +69,7 @@ function InspectorRow(props: {
           onChange={(e) => onChange({ ...value, rank: e.target.value })}
         />
       )}
+      <NameInputs label={label} value={value.name} onChange={(name) => onChange({ ...value, name })} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 /** フォーム部品(iPhoneでの片手操作を想定し、タップ領域を44px以上確保) */
 import { useId, type ReactNode } from 'react';
+import { joinName, splitName } from '../logic/personName';
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -165,7 +166,7 @@ export function Segmented<T extends string>(props: {
   );
 }
 
-/** 役職・氏名の入力(横並び。iPhoneの幅でも2列で収まる) */
+/** 社名・所属、役職、氏名(姓・名)の入力 */
 export function PersonInput(props: {
   label: string;
   value: { org?: string; title: string; name: string };
@@ -210,18 +211,53 @@ export function PersonInput(props: {
             onChange={(e) => props.onChange({ ...props.value, title: e.target.value })}
           />
         </div>
-        <div>
-          <label htmlFor={`${id}-name`} className="sub-label">氏名</label>
-          <input
-            id={`${id}-name`}
-            className={missing(props.value.name)}
-            type="text"
-            value={props.value.name}
-            aria-label={`${props.label}の氏名`}
-            onChange={(e) => props.onChange({ ...props.value, name: e.target.value })}
-          />
-        </div>
       </div>
+      <NameInputs
+        label={props.label}
+        value={props.value.name}
+        highlightEmpty={props.highlightEmpty}
+        onChange={(name) => props.onChange({ ...props.value, name })}
+      />
     </fieldset>
+  );
+}
+
+/**
+ * 氏名の入力(姓・名の2つの欄)。保存は「姓　名」の1つの文字列(logic/personName.ts)。
+ * 様式に姓と名の間を全角1字あけて書くため、欄を分ける(利用者の指示:2026年12月15日)
+ */
+export function NameInputs(props: { label: string; value: string; onChange: (v: string) => void; highlightEmpty?: boolean }) {
+  const id = useId();
+  const { family, given } = splitName(props.value);
+  const missing = (v: string) => (props.highlightEmpty && !v.trim() ? 'input-missing' : undefined);
+  return (
+    <div className="name-pair">
+      <div>
+        <label htmlFor={`${id}-family`} className="sub-label">姓</label>
+        <input
+          id={`${id}-family`}
+          className={missing(family)}
+          type="text"
+          value={family}
+          placeholder="例:高知"
+          aria-label={`${props.label}の姓`}
+          autoComplete="off"
+          onChange={(e) => props.onChange(joinName(e.target.value, given))}
+        />
+      </div>
+      <div>
+        <label htmlFor={`${id}-given`} className="sub-label">名</label>
+        <input
+          id={`${id}-given`}
+          className={missing(given)}
+          type="text"
+          value={given}
+          placeholder="例:太郎"
+          aria-label={`${props.label}の名`}
+          autoComplete="off"
+          onChange={(e) => props.onChange(joinName(family, e.target.value))}
+        />
+      </div>
+    </div>
   );
 }

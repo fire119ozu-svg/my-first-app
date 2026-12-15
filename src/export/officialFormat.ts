@@ -75,3 +75,11 @@ export function formatPhone(raw: string): string {
   }
   return s;
 }
+
+/**
+ * 氏名の姓と名の間は全角1字あける(利用者の指示:2026年12月15日)。
+ * 入力では姓と名をスペース(半角・全角どちらでも)で区切ってもらい、区切りを全角1字にそろえる。区切りが無ければそのまま
+ */
+export function spacedName(name: string | undefined): string {
+  return (name ?? '').trim().replace(/[\s\u3000]+/g, '　');
+}
