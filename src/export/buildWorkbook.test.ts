@@ -149,21 +149,24 @@ describe('buildWorkbook with photos', () => {
     id, itemId, data: JPEG, width: w, height: h, createdAt: '2026-11-27T01:23:00Z',
   });
 
-  it('写真シートは見出しと最初の写真が別のページに分かれないよう改ページする', async () => {
+  it('写真シートは1ページに3組入れ、見出しと最初の写真が別のページに分かれないよう改ページする', async () => {
     let c = sampleCase();
-    const ids = ['EQ-001', 'FU-001', 'EQ-001', 'FU-001', 'EQ-001'];
+    // 7項目に縦撮りの写真を1枚ずつ(説明1行)
+    const ids = allEntryKeys(c).slice(0, 7);
     const photos: ExportPhoto[] = [];
-    for (const [n, id] of ids.entries()) {
-      c = addEntryPhoto(c, K(id), `q${n}`);
-      photos.push(photo(`q${n}`, id, 1200, 1600)); // 縦撮り(高さ250px)
+    for (const [n, key] of ids.entries()) {
+      c = updateEntry(c, key, { memo: 'FIX 211×253cm×8箇所' });
+      c = addEntryPhoto(c, key, `q${n}`);
+      photos.push(photo(`q${n}`, key.split(':').pop()!, 1200, 1600));
     }
     // 読み込み側は改ページを読まないので、書き出す前のブックで確かめる
     const wb = buildWorkbook(ExcelJS, c, { photos });
     const ws = wb.getWorksheet('写真')!;
-    expect(ws.getImages()).toHaveLength(photos.length);
+    expect(ws.getImages()).toHaveLength(7);
     const breaks = (ws as unknown as { rowBreaks: { id: number }[] }).rowBreaks.map((x) => x.id);
-    expect(breaks.length).toBeGreaterThan(0);
-    // 改ページの次の行は見出し(結合された見出しの行)で、写真の行ではない
+    // 1組=見出し・説明・写真・空き行の4行。3組ごとに改ページ(1ページ目は標題の2行あり)
+    expect(breaks).toEqual([2 + 4 * 3, 2 + 4 * 6]);
+    // 改ページの次の行は見出しで、写真の行ではない
     for (const id of breaks) expect(String(ws.getCell(id + 1, 1).value ?? '')).toMatch(/判定:/);
   });
 
@@ -200,8 +203,8 @@ describe('buildWorkbook with photos', () => {
 
     // 縦長写真は枠の高さに合わせて縮小(縦横比を維持)
     const ext = ws.getImages().map((im) => (im.range as unknown as { ext: { width: number; height: number } }).ext);
-    expect(ext).toContainEqual({ width: 188, height: 250 });
-    expect(ext).toContainEqual({ width: 330, height: 248 });
+    expect(ext).toContainEqual({ width: 150, height: 200 });
+    expect(ext).toContainEqual({ width: 267, height: 200 });
     // 写真の行は写真より1割以上高い(職場のPCの印刷で説明文に重ならないように)
     for (const im of ws.getImages()) {
       const range = im.range as unknown as { tl: { nativeRow: number }; ext: { height: number } };
