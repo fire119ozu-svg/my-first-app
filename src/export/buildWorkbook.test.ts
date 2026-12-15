@@ -184,6 +184,12 @@ describe('buildWorkbook with photos', () => {
     const ext = ws.getImages().map((im) => (im.range as unknown as { ext: { width: number; height: number } }).ext);
     expect(ext).toContainEqual({ width: 188, height: 250 });
     expect(ext).toContainEqual({ width: 330, height: 248 });
+    // 写真の行は写真より1割以上高い(職場のPCの印刷で説明文に重ならないように)
+    for (const im of ws.getImages()) {
+      const range = im.range as unknown as { tl: { nativeRow: number }; ext: { height: number } };
+      const rowPx = (ws.getRow(range.tl.nativeRow + 1).height ?? 0) / 0.75;
+      expect(rowPx).toBeGreaterThanOrEqual(range.ext.height * 1.1);
+    }
 
     const list = wb.getWorksheet('チェックリスト')!;
     const fu = findRow(list, (v) => String(v[2] ?? '').includes('(FU-001)'))!;

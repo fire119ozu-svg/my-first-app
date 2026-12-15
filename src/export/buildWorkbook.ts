@@ -745,7 +745,9 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
         const scale = Math.min(PHOTO_BOX.width / p.width, PHOTO_BOX.height / p.height, 1);
         return { width: Math.round(p.width * scale), height: Math.round(p.height * scale) };
       });
-      const rowPx = Math.max(...sizes.map((s) => s.height)) + 8;
+      // 行の高さは写真より1割+12px高くする。職場のPC(画面の拡大率125%)の Excel では、印刷すると行が画面より数%低く計算され、
+      // 余裕が8pxだと写真が下の説明文に重なった(2026年12月15日、利用者の写真で確認)
+      const rowPx = Math.ceil(Math.max(...sizes.map((s) => s.height)) * 1.1) + 12;
       ws.getRow(r).height = rowPx * 0.75; // px → pt
       pair.forEach((p, j) => {
         const imageId = wb.addImage({
