@@ -12,10 +12,10 @@
 import type ExcelJS from 'exceljs';
 import { getChecklistItem } from '../data/checklistItems';
 import { instructionFor } from '../data/instructions';
-import { buildingName, checklistOf, entryKey, formatInspector } from '../logic/inspectionCase';
-import type { BuildingInfo, ChecklistItem, InspectionCase, PersonInfo } from '../types/inspection';
+import { buildingName, checklistOf, entryKey } from '../logic/inspectionCase';
+import type { BuildingInfo, ChecklistItem, InspectionCase, Inspector, PersonInfo } from '../types/inspection';
 import { estimateLines } from './format';
-import { formatCitation, formatPhone, stationOf, toOfficialDigits, toWareki } from './officialFormat';
+import { formatCitation, formatPhone, spacedName, stationOf, toOfficialDigits, toWareki } from './officialFormat';
 
 type Worksheet = ExcelJS.Worksheet;
 
@@ -25,9 +25,6 @@ const FONT = 'ＭＳ 明朝';
 const COLS = 10;
 const COL_WIDTH = 8.6;
 const LINE = 16;
-/** 通知年月日・発送番号(手書き用の空欄)。同じ文字数にして位置をそろえる */
-const DATE_LINE = '令和　　年　　月　　日';
-const NUMBER_LINE = '防第　　　　　　　　号';
 /** 改善計画・結果報告書の指導事項の字体の大きさ(2行に収まる最大のものを使う) */
 const PLAN_TITLE_SIZES = [10.5, 10, 9.5, 9, 8.5, 8];
 
@@ -156,35 +153,78 @@ function height(ws: Worksheet, r: number, lines: number) {
 /** 文章の行数(結合幅 cols 列ぶん) */
 const linesOf = (text: string, cols: number) => estimateLines(text, cols * COL_WIDTH * 0.95);
 
-/** 「○○株式会社 代表取締役 ○○○○」 */
+/** 「○○株式会社 代表取締役 ○○　○○」 */
 function personLine(p: PersonInfo | undefined): string {
-  return p ? [p.org ?? '', p.title, p.name].map((x) => x.trim()).filter(Boolean).join(' ') : '';
+  return p ? [p.org ?? '', p.title, spacedName(p.name)].map((x) => x.trim()).filter(Boolean).join('　') : '';
+}
+
+/** 査察員・担当者の「階級　姓　名」 */
+function inspectorLine(i: Inspector | undefined): string {
+  return i ? [i.rank.trim(), spacedName(i.name)].filter(Boolean).join('　') : '';
 }
 
 /** 決裁欄の項目(左から) */
 export const APPROVAL_ROLES = ['係', '主任', '係長', '統括', '副所長', '署長'];
 
+// ---------------------------------------------------------------------------
+// 様式第4号・第4号の2 査察結果通知書
+// 指導事項がある場合は様式第4号、無い場合は様式第4号の2(本文以外は同じ)
+//
+// 大きさ・配置は、利用者がいま使っている通知書の Excel(細かい方眼:列幅1.66・行の高さ9.75pt、
+// 1ページに合わせて印刷)と同じ方眼で作る(利用者の指示:2026年12月15日)。原本はリポジトリに入れない。
+// 原本の1〜5行目(決裁欄)は、このアプリの決裁欄(項目名・約1.5cmの押印欄・1行あける)に置き換える。
+// 決裁欄の印刷の大きさは以前と同じにする(1ページに合わせる縮小率で割り戻して行の高さ・列数を決める)
+// ---------------------------------------------------------------------------
+
+/** 方眼の列数(A〜BF。印刷範囲。枠は B〜BE) */
+const GRID_COLS = 58;
+/** 方眼1列の幅:原本は ＭＳ Ｐゴシック 11 の既定で 1.66(=13px)。このブックの既定(Calibri 11=7px)に換算 */
+const GRID_COL_WIDTH = 13 / 7;
+const GRID_ROW = 9.75;
+/** Excel が1ページに合わせて縮小する率(横幅で決まる:A4縦の印刷幅 約494pt ÷ 58列×13px≒566pt) */
+const GRID_SCALE = 0.87;
+/** 決裁欄1項目の列数(以前の決裁欄の幅 約45pt に合わせる) */
+const APPROVAL_SPAN = 5;
+/** 押印欄の高さ(pt)。約1.5cm(印刷時) */
+const STAMP_HEIGHT = 42;
+/** 本文1行の幅(全角の字数)。原本の1行目は約47字 */
+const BODY_LINE_CHARS = 47;
+/** 行頭に来てはいけない文字(句読点・閉じ括弧) */
+const NO_LINE_START = '、。,.)）」』';
+
+/** 本文を1行の字数で区切る(半角は0.5字。句読点が行頭に来るときは前の行に付ける) */
+export function wrapBody(text: string, max = BODY_LINE_CHARS): string[] {
+  const out: string[] = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    let w = 0;
+    for (const ch of para) {
+      const cw = /[\x20-\x7e]/.test(ch) ? 0.5 : 1;
+      if (w + cw > max && line && !NO_LINE_START.includes(ch)) {
+        out.push(line);
+        line = '';
+        w = 0;
+      }
+      line += ch;
+      w += cw;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
 /**
- * 決裁欄:用紙の最上部、様式番号の上(1〜6列目)。1行目に項目名、2行目(約1.5cm)を押印欄にする。
+ * 決裁欄:用紙の最上部、様式番号の上。1行目に項目名、2行目(約1.5cm)を押印欄にする。
  * 交付用でも同じ行の高さを空けておき、2枚で各欄の位置をそろえる
  */
 function addApprovalBox(ws: Worksheet) {
   APPROVAL_ROLES.forEach((role, i) => {
-    const col = 1 + i;
-    put(ws, 1, col, 1, col, role, { align: 'center', border: true, size: 9, line: light });
-    put(ws, 2, col, 2, col, '', { border: true, line: light });
+    const c1 = 1 + i * APPROVAL_SPAN;
+    const c2 = c1 + APPROVAL_SPAN - 1;
+    put(ws, 1, c1, 1, c2, role, { align: 'center', border: true, size: 9, line: light });
+    put(ws, 2, c1, 2, c2, '', { border: true, line: light });
   });
 }
-
-/** 押印欄の高さ(pt)。約1.5cm */
-const STAMP_HEIGHT = 42;
-/** 査察結果通知書の本文枠の高さ(pt)。いま使っている様式と同じく、文の下に2〜3行ぶんの余白 */
-const BODY_FRAME = 118;
-
-// ---------------------------------------------------------------------------
-// 様式第4号・第4号の2 査察結果通知書
-// 指導事項がある場合は様式第4号、無い場合は様式第4号の2(本文以外は同じ)
-// ---------------------------------------------------------------------------
 
 export function addNoticeSheet(
   wb: ExcelJS.Workbook,
@@ -193,97 +233,100 @@ export function addNoticeSheet(
   { approval = false }: { approval?: boolean } = {},
 ) {
   const ws = wb.addWorksheet(approval ? '査察結果通知書(決裁用)' : '査察結果通知書');
-  // 横幅は他の様式と同じ(10列・左右の余白0.7/0.6インチ)、1ページに合わせて印刷。上は決裁欄の分だけ詰める。
-  // (枠を狭めて原本の右余白に合わせた版は、職場のPCで横幅が小さすぎたため戻した。利用者の指示)
-  setup(ws, { top: 0.5, bottom: 0.5 });
-  ws.pageSetup.fitToHeight = 1;
+  ws.columns = Array.from({ length: GRID_COLS }, () => ({ width: GRID_COL_WIDTH }));
+  ws.properties.defaultRowHeight = GRID_ROW;
+  ws.pageSetup = {
+    paperSize: 9,
+    orientation: 'portrait',
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 1,
+    // 原本と同じ余白
+    margins: { left: 0.7, right: 0.7, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3 },
+  };
   // 交付用と決裁用は同じ行構成(決裁用は1〜2行目に決裁欄を置くだけ)
   if (approval) addApprovalBox(ws);
   const site = c.site;
   const rep = site.representative;
-  const lead = c.inspectors[0];
   const department = c.office?.department ?? '';
   const station = stationOf(department) || '○○消防署';
   const date = toWareki(c.inspectionDate);
   const line = light;
+  const size = 11;
+  /** 原本の行番号(6行目以降)→このシートの行番号(原本の決裁欄5行を、決裁欄2行+空き1行に置き換える) */
+  const R = (row: number) => row - 2;
+  /** 方眼の2行ぶんに1行の文字を入れる(原本と同じ) */
+  const text = (row: number, c1: number, c2: number, value: string, o: CellOpts = {}) =>
+    put(ws, R(row), c1, R(row) + 1, c2, value, { size, ...o });
 
-  put(ws, 4, 1, 4, 4, hasFindings ? '様式第4号' : '様式第4号の2');
-  // 発送番号と日付は同じ文字数にして、左右の端をそろえる
-  put(ws, 5, 7, 5, 10, NUMBER_LINE, { align: 'right', indent: 1 });
-  put(ws, 6, 7, 6, 10, DATE_LINE, { align: 'right', indent: 1 });
+  // 列番号(原本):A=1, B=2, C=3, I=9, AC=29, AD=30, AI=35, AL=38, AO=41, BE=57
+  text(6, 1, 10, hasFindings ? '様式第4号' : '様式第4号の2');
+  // 発送番号・日付(空欄。原本どおり「防第」「令和」を AO 列から、「号」「日」を BC 列まで)
+  text(9, 41, 45, '防第');
+  text(9, 51, 55, '号', { align: 'right' });
+  text(11, 41, 43, '令和');
+  text(11, 46, 47, '年', { align: 'center' });
+  text(11, 50, 51, '月', { align: 'center' });
+  text(11, 54, 55, '日', { align: 'center' });
 
   // 名宛人(関係者)
-  put(ws, 8, 1, 8, 6, site.address);
-  put(ws, 9, 1, 9, 6, rep?.org ?? '');
-  put(ws, 10, 1, 10, 6, `${[rep?.title ?? '', rep?.name ?? ''].filter(Boolean).join('　')}　　様`);
+  text(13, 2, 57, site.address);
+  text(15, 2, 57, rep?.org ?? '');
+  text(17, 2, 57, `${[rep?.title ?? '', spacedName(rep?.name)].filter(Boolean).join('　')}　様`);
 
-  // 発信者(査察員:主担当者又は階級上位者の1名=検査員の1人目)。
-  // 見出しの頭を標題「査察結果通知書」の「通」の位置にそろえる(6列目の頭から全角2字ぶん右。利用者の指示)
-  const indentToTsu = '　　';
-  put(ws, 12, 6, 12, 10, `${indentToTsu}所　属　${department}`);
-  put(ws, 13, 6, 13, 10, `${indentToTsu}査察員　${lead ? formatInspector(lead).replace(' ', '　') : ''}`);
+  // 発信者(査察員:主担当者又は階級上位者の1名=検査員の1人目)。見出しは標題の「通」の位置(AD列)
+  text(23, 30, 34, '所　属', { align: 'center' });
+  text(23, 35, 57, `　${department}`);
+  text(25, 30, 34, '査察員', { align: 'center' });
+  text(25, 35, 57, `　${inspectorLine(c.inspectors[0])}`);
 
-  put(ws, 15, 1, 15, 10, '査　察　結　果　通　知　書', { align: 'center', bold: true, size: 11 });
+  put(ws, R(30), 1, R(33), 57, '査　察　結　果　通　知　書', { align: 'center', bold: true, size });
 
-  // 見出しの右に1字あけて続ける(見出しはいずれも3字分なので値の頭がそろう)
   const witness = personLine(site.witness);
-  put(ws, 17, 1, 17, 10, `所在地　${site.address}`);
-  put(ws, 18, 1, 18, 10, `名　称　${site.name}`);
-  put(ws, 19, 1, 19, 10, `立会者　${witness ? `${witness}　様` : ''}`);
+  text(37, 2, 7, '所在地');
+  text(37, 9, 57, `　${site.address}`);
+  text(40, 2, 7, '名　称');
+  text(40, 9, 57, `　${site.name}`);
+  text(43, 2, 7, '立会者');
+  text(43, 9, 57, witness ? `　${witness}　様` : '');
 
-  // 本文
+  // 本文:枠は B47〜BE60。文は49行目から2行ごとに1行(原本どおり)
   const body = hasFindings
     ? `　上記対象物は${date}消防法第４条により立入検査を実施したところ、別紙のとおり火災予防上の不備事項があるので、是正するよう指導します。\n` +
       `　なお、この指導事項については通知書受領後20日以内に別添の改善計画・結果報告書に改善内容を記入し、${station}に提出してください。`
     : `　上記対象物は${date}消防法第４条により立入検査を実施したところ、特に火災予防上の不備事項がなかったので通知します。`;
-  put(ws, 21, 1, 21, 10, body, { valign: 'top', border: true, indent: 1, line });
+  const lines = wrapBody(toOfficialDigits(body));
+  // 6行(49〜59行目)を超える場合は枠を下に広げる
+  const extra = Math.max(0, lines.length - 6) * 2;
+  const S = (row: number) => R(row) + (row > 60 ? extra : 0);
+  lines.forEach((l, i) => put(ws, R(49 + i * 2), 3, R(49 + i * 2) + 1, 57, l, { size }));
+  box(ws, R(47), 2, S(60), 57, line);
 
-  // 問い合わせ先・受領欄
-  // 「(注) お問い合わせ先」は枠の左上、消防署名・TELは枠の中央に配置する(枠は1つ)
-  put(ws, 22, 1, 22, 5, '(注)　お問い合わせ先', { valign: 'top', indent: 1 });
-  put(ws, 23, 1, 24, 5, `${station}\nＴＥＬ　${formatPhone(c.office?.phone ?? '')}`, { align: 'center', valign: 'middle' });
-  box(ws, 22, 1, 24, 5, line);
-  put(ws, 22, 6, 22, 7, '受領年月日', { align: 'center', border: true, line });
-  put(ws, 22, 8, 22, 10, '年　　月　　日', { align: 'right', border: true, indent: 1, line });
-  put(ws, 23, 6, 24, 7, '受領者氏名', { align: 'center', border: true, line });
-  put(ws, 23, 8, 24, 10, '', { border: true, line });
+  // 問い合わせ先・受領欄(61〜66行目)
+  const at = (row: number, c1: number, c2: number, value: string, o: CellOpts = {}) =>
+    put(ws, S(row), c1, S(row) + 1, c2, value, { size, ...o });
+  at(61, 2, 28, '（注）お問い合わせ先');
+  at(63, 2, 28, `　　　　${station}`);
+  at(65, 2, 28, `　　　　　ＴＥＬ　${formatPhone(c.office?.phone ?? '')}`);
+  box(ws, S(61), 2, S(66), 28, line);
+  put(ws, S(61), 30, S(63), 37, '受領年月日', { size });
+  put(ws, S(61), 38, S(63), 57, '年　　　月　　　日', { size, align: 'center' });
+  box(ws, S(61), 29, S(63), 57, line);
+  put(ws, S(64), 30, S(66), 37, '受領者氏名', { size });
+  box(ws, S(64), 29, S(66), 57, line);
 
-  // 備考
-  put(ws, 25, 1, 27, 1, '備\n考', { align: 'center', valign: 'middle', border: true, line });
-  put(ws, 25, 2, 27, 10, '', { border: true, line });
+  // 備考(67〜76行目)
+  put(ws, S(67), 2, S(76), 4, '備\n考', { size, align: 'center' });
+  box(ws, S(67), 2, S(76), 4, line);
+  box(ws, S(67), 5, S(76), 57, line);
 
-  // 行の高さ(pt)。いま使っている様式の印刷位置に合わせる(用紙の下部は余白のまま)
-  const heights: [row: number, pt: number][] = [
-    [1, 16], // 決裁欄の項目名
-    [2, STAMP_HEIGHT], // 押印欄
-    [3, 18], // 決裁欄と様式番号の間(1行空ける)
-    [4, 14], // 様式番号
-    [5, 16], // 発送番号
-    [6, 16], // 日付
-    [7, 4],
-    [8, 18], // 宛名
-    [9, 18],
-    [10, 18],
-    [11, 12],
-    [12, 18], // 所属
-    [13, 18], // 査察員
-    [14, 16],
-    [15, 24], // 標題
-    [16, 17],
-    [17, 18], // 所在地
-    [18, 18], // 名称
-    [19, 18], // 立会者
-    [20, 13],
-    // 本文枠(文の下に余白を残す。長い場合は広げる)
-    [21, Math.max(BODY_FRAME, linesOf(body, 9.5) * LINE + 8)],
-    [22, 28], // 受領年月日
-    [23, 16], // 受領者氏名(2行分)
-    [24, 16],
-    [25, 30], // 備考
-    [26, 30],
-    [27, 30],
-  ];
-  for (const [row, pt] of heights) ws.getRow(row).height = pt;
+  // 行の高さ:決裁欄の行は、印刷で以前と同じ大きさになるよう縮小率で割り戻す。それ以外は原本どおり9.75pt
+  const last = S(76);
+  for (let r = 1; r <= last; r++) ws.getRow(r).height = GRID_ROW;
+  ws.getRow(1).height = 16 / GRID_SCALE; // 決裁欄の項目名
+  ws.getRow(2).height = STAMP_HEIGHT / GRID_SCALE; // 押印欄
+  ws.getRow(3).height = 18 / GRID_SCALE; // 決裁欄と様式番号の間(1行空ける)
+  ws.pageSetup.printArea = `A1:BF${last}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -384,7 +427,7 @@ export function addImprovementSheet(wb: ExcelJS.Workbook, c: InspectionCase, fin
     ['(関係者)', '', 0, 17],
     ['所在地', '', 1, 17],
     ['社名・職・氏名', rep?.org ?? '', 1, 17],
-    ['', [rep?.title ?? '', rep?.name ?? ''].filter(Boolean).join('　'), 1, 17],
+    ['', [rep?.title ?? '', spacedName(rep?.name)].filter(Boolean).join('　'), 1, 17],
     ['電話', '', 1, 17],
     ['', '', 0, 12],
     ['(担当者)', '', 0, 17],
@@ -459,7 +502,7 @@ export function addImprovementSheet(wb: ExcelJS.Workbook, c: InspectionCase, fin
   // 担当者氏名には査察員(通知書と同じく検査員の1人目)の階級・氏名を記載する。用紙の右寄り(いま使っている様式の位置)
   // 1列では ＭＳ 明朝で折り返すため、2列に広げて右寄せにする
   put(ws, r, 5, r, 7, '担当者氏名', { align: 'right', indent: 1 });
-  put(ws, r, 8, r, 10, c.inspectors[0] ? formatInspector(c.inspectors[0]).replace(' ', '　') : '', { align: 'center' });
+  put(ws, r, 8, r, 10, inspectorLine(c.inspectors[0]), { align: 'center' });
   for (let col = 8; col <= 10; col++) ws.getCell(r, col).border = { bottom: thin };
   h(r, 20);
 

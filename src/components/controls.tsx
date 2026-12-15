@@ -217,6 +217,8 @@ export function PersonInput(props: {
             className={missing(props.value.name)}
             type="text"
             value={props.value.name}
+            // 姓と名の間はスペースで区切る(様式には全角1字あけて書く:利用者の指示 2026年12月15日)
+            placeholder="例:高知 太郎"
             aria-label={`${props.label}の氏名`}
             onChange={(e) => props.onChange({ ...props.value, name: e.target.value })}
           />

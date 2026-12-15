@@ -60,6 +60,8 @@ function InspectorRow(props: {
             id={`${id}-name`}
             type="text"
             aria-label={`${label}の氏名`}
+            // 姓と名の間はスペースで区切る(様式には全角1字あけて書く)
+            placeholder="例:高知 太郎"
             value={value.name}
             onChange={(e) => onChange({ ...value, name: e.target.value })}
           />

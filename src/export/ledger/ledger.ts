@@ -23,7 +23,7 @@ import type {
   UsageCategory,
 } from '../../types/inspection';
 import { isCompliant } from '../../types/inspection';
-import { formatPhone, toWareki } from '../officialFormat';
+import { formatPhone, spacedName, toWareki } from '../officialFormat';
 import { circleText } from '../shapes';
 import { addLayoutSheet, put, putFit } from './layout';
 
@@ -143,7 +143,7 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
   }
   const rep = s.representative;
   if (rep) {
-    const title = [rep.title, rep.name].map((x) => x.trim()).filter(Boolean).join('　');
+    const title = [rep.title.trim(), spacedName(rep.name)].filter(Boolean).join('　');
     putFit(ws, 'G5', [rep.org?.trim(), title].filter(Boolean).join('\n'), { wrap: true, size: 9 });
   }
   // 相手方の電話番号は所有者のTEL、緊急連絡先は夜間等連絡氏名・TEL(利用者の指示:2026年12月12日)
