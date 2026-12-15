@@ -18,6 +18,7 @@ import type { BuildingStructure, UsageCategory } from '../types/inspection';
 import { FloorAreaInput, FloorCapacityInput, TenantsInput } from './CapacityInputs';
 import { ChipGroup, Field, NumberInput, Section, Segmented, TextInput, Toggle } from './controls';
 import { OpeningRecordsInput } from './OpeningRecordsInput';
+import { useState } from 'react';
 import { withCaption, withoutPhoto, type FormPhotoHandlers } from './formPhotos';
 import { PhotoStrip } from './PhotoStrip';
 
@@ -37,6 +38,21 @@ interface Props {
   showNotifications?: boolean;
 }
 
+/** 規模の欄にある入力の検証エラー(あれば規模を閉じない) */
+const SCALE_ERROR = /^(totalFloorArea|floorsAbove|floorsBelow|height|tenants$|tenant:|floorArea:|floor:)/;
+
+/** 閉じたときに見出しの下に出す規模の要約(例:延べ8,725.9㎡・地上10階・地下1階・収容320人) */
+function summarizeScale(form: BuildingFormState, areaTotal: number | null, capacity: number | null): string {
+  const area = areaTotal ?? parseNumber(form.totalFloorArea);
+  const above = form.floorsAbove.trim();
+  const below = form.floorsBelow.trim();
+  return [
+    area !== null ? `延べ${area.toLocaleString('ja-JP')}㎡` : '延べ面積 未入力',
+    above ? `地上${above}階` + (below && parseNumber(below) ? `・地下${below}階` : '') : '階数 未入力',
+    capacity ? `収容${capacity.toLocaleString('ja-JP')}人` : '収容人員 未入力',
+  ].join('・');
+}
+
 /** 1棟ぶんの入力(用途・増改築・規模・構造・設備・届出) */
 export function BuildingForm({ form, errors, onChange, photos, title, showNotifications = true }: Props) {
   const set = <K extends keyof BuildingFormState>(key: K, value: BuildingFormState[K]) =>
@@ -49,6 +65,11 @@ export function BuildingForm({ form, errors, onChange, photos, title, showNotifi
   const areas = summarizeFloorArea(form);
   const windowless = windowlessFloors(form.openingRecords);
   const renovationKey = renovationPhotoKey(form.id);
+  // 規模は折りたためる(利用者の指示:2026年12月15日)。階数が未入力の新しい棟は開いておき、入力に不備があるときは閉じない
+  const [scaleOpen, setScaleOpen] = useState(() => !form.floorsAbove.trim());
+  const scaleError = Object.keys(errors).some((k) => SCALE_ERROR.test(k));
+  const scaleShown = scaleOpen || scaleError;
+  const scaleSummary = summarizeScale(form, areas.total, summary.total);
 
   /** 有効開口部の記録で無窓階と判定される階が新たに出たら「無窓階あり」をオンにする(オフは手動のみ) */
   const setOpeningRecords = (openingRecords: OpeningRecordForm[]) => {
@@ -125,67 +146,82 @@ export function BuildingForm({ form, errors, onChange, photos, title, showNotifi
         </div>
       </Section>
 
-      <Section title={`${title}の規模`}>
-        {areas.total === null ? (
-          <NumberInput label="延べ面積" unit="㎡" decimal value={form.totalFloorArea} error={errors.totalFloorArea} onChange={(v) => set('totalFloorArea', v)} />
-        ) : (
-          // 各階の床面積を入力した場合は、その合計(直接は入力しない)
-          <div className="field">
-            <span className="field-label">延べ面積</span>
-            <p className="computed-value">
-              <strong>{areas.total.toLocaleString('ja-JP')}</strong> ㎡<small>(各階の床面積の合計)</small>
-            </p>
-          </div>
-        )}
-        <div className="field-row">
-          <NumberInput label="地上階数" unit="階" value={form.floorsAbove} error={errors.floorsAbove} onChange={(v) => set('floorsAbove', v)} />
-          <NumberInput label="地下階数" unit="階" value={form.floorsBelow} error={errors.floorsBelow} onChange={(v) => set('floorsBelow', v)} />
+      <section className="section">
+        <div className={`section-body opening-section${scaleError ? ' has-error' : ''}`}>
+          <button type="button" className="opening-toggle" aria-expanded={scaleShown} onClick={() => setScaleOpen(!scaleShown)}>
+            <span className="opening-toggle-text">
+              <span>{`${title}の規模`}</span>
+              <small>{scaleSummary}</small>
+            </span>
+            <span className="opening-toggle-mark" aria-hidden="true">
+              {scaleShown ? '▾' : '▸'}
+            </span>
+          </button>
+          {scaleShown && (
+            <div className="opening-body">
+              {areas.total === null ? (
+                <NumberInput label="延べ面積" unit="㎡" decimal value={form.totalFloorArea} error={errors.totalFloorArea} onChange={(v) => set('totalFloorArea', v)} />
+              ) : (
+                // 各階の床面積を入力した場合は、その合計(直接は入力しない)
+                <div className="field">
+                  <span className="field-label">延べ面積</span>
+                  <p className="computed-value">
+                    <strong>{areas.total.toLocaleString('ja-JP')}</strong> ㎡<small>(各階の床面積の合計)</small>
+                  </p>
+                </div>
+              )}
+              <div className="field-row">
+                <NumberInput label="地上階数" unit="階" value={form.floorsAbove} error={errors.floorsAbove} onChange={(v) => set('floorsAbove', v)} />
+                <NumberInput label="地下階数" unit="階" value={form.floorsBelow} error={errors.floorsBelow} onChange={(v) => set('floorsBelow', v)} />
+              </div>
+              <NumberInput
+                label="最高高さ"
+                unit="m"
+                decimal
+                optional
+                hint="台帳の棟別「最高高さ」に書きます(未入力でも保存できます)"
+                value={form.height}
+                error={errors.height}
+                onChange={(height) => {
+                  // 31mを超える高さを入力したら「高層建築物」を自動でオン(オフは手動のみ。利用者の指示:2026年12月12日)
+                  const h = parseNumber(height);
+                  onChange({ ...form, height, isHighRise: form.isHighRise || (h !== null && h > 31) });
+                }}
+              />
+              <FloorAreaInput
+                floors={floors}
+                values={form.floorAreas}
+                uses={form.floorUses}
+                errors={errors}
+                total={areas.total}
+                onChange={(v) => set('floorAreas', v)}
+                onUsesChange={(v) => set('floorUses', v)}
+              />
+              {composite ? (
+                <TenantsInput
+                  tenants={form.tenants}
+                  floors={floors}
+                  errors={errors}
+                  summary={summary}
+                  fallback={form.capacityFallback}
+                  onChange={(v) => set('tenants', v)}
+                />
+              ) : (
+                <FloorCapacityInput
+                  floors={floors}
+                  staff={form.floorStaff}
+                  other={form.floorOther}
+                  legacy={form.floorCapacities}
+                  errors={errors}
+                  summary={summary}
+                  fallback={form.capacityFallback}
+                  onChange={(v) => onChange({ ...form, floorStaff: v.staff, floorOther: v.other })}
+                />
+              )}
+            </div>
+          )}
         </div>
-        <NumberInput
-          label="最高高さ"
-          unit="m"
-          decimal
-          optional
-          hint="台帳の棟別「最高高さ」に書きます(未入力でも保存できます)"
-          value={form.height}
-          error={errors.height}
-          onChange={(height) => {
-            // 31mを超える高さを入力したら「高層建築物」を自動でオン(オフは手動のみ。利用者の指示:2026年12月12日)
-            const h = parseNumber(height);
-            onChange({ ...form, height, isHighRise: form.isHighRise || (h !== null && h > 31) });
-          }}
-        />
-        <FloorAreaInput
-          floors={floors}
-          values={form.floorAreas}
-          uses={form.floorUses}
-          errors={errors}
-          total={areas.total}
-          onChange={(v) => set('floorAreas', v)}
-          onUsesChange={(v) => set('floorUses', v)}
-        />
-        {composite ? (
-          <TenantsInput
-            tenants={form.tenants}
-            floors={floors}
-            errors={errors}
-            summary={summary}
-            fallback={form.capacityFallback}
-            onChange={(v) => set('tenants', v)}
-          />
-        ) : (
-          <FloorCapacityInput
-            floors={floors}
-            staff={form.floorStaff}
-            other={form.floorOther}
-            legacy={form.floorCapacities}
-            errors={errors}
-            summary={summary}
-            fallback={form.capacityFallback}
-            onChange={(v) => onChange({ ...form, floorStaff: v.staff, floorOther: v.other })}
-          />
-        )}
-      </Section>
+      </section>
 
       <section className="section">
         <div className="section-body">
