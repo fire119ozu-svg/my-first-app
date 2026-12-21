@@ -155,7 +155,8 @@ const linesOf = (text: string, cols: number) => estimateLines(text, cols * COL_W
 
 /** 「○○株式会社 代表取締役 ○○　○○」 */
 function personLine(p: PersonInfo | undefined): string {
-  return p ? [p.org ?? '', p.title, spacedName(p.name)].map((x) => x.trim()).filter(Boolean).join('　') : '';
+  // 社名・役職の語の間の空白(半角を含む)も全角1字にそろえる
+  return p ? [spacedName(p.org), spacedName(p.title), spacedName(p.name)].filter(Boolean).join('　') : '';
 }
 
 /** 査察員・担当者の「階級　姓　名」 */
@@ -265,18 +266,22 @@ export function addNoticeSheet(
 
   // 列番号(原本):A=1, B=2, C=3, I=9, AC=29, AD=30, AI=35, AL=38, AO=41, BE=57
   text(6, 1, 10, hasFindings ? '様式第4号' : '様式第4号の2');
-  // 発送番号・日付(空欄。原本どおり「防第」「令和」を AO 列から、「号」「日」を BC 列まで)
+  // 発送番号・日付(数字は空欄で、入力用のセルを置く。原本どおり「防第」「令和」を AO 列から、「号」「日」を BC 列まで)
   text(9, 41, 45, '防第');
+  text(9, 46, 50, '', { align: 'center' }); // 発送番号を入力するセル(「防第」と「号」の間の中央)
   text(9, 51, 55, '号', { align: 'right' });
   text(11, 41, 43, '令和');
+  text(11, 44, 45, '', { align: 'center' }); // 年・月・日の数字を入力するセル
   text(11, 46, 47, '年', { align: 'center' });
+  text(11, 48, 49, '', { align: 'center' });
   text(11, 50, 51, '月', { align: 'center' });
+  text(11, 52, 53, '', { align: 'center' });
   text(11, 54, 55, '日', { align: 'center' });
 
   // 名宛人(関係者)
   text(13, 2, 57, site.address);
-  text(15, 2, 57, rep?.org ?? '');
-  text(17, 2, 57, `${[rep?.title ?? '', spacedName(rep?.name)].filter(Boolean).join('　')}　様`);
+  text(15, 2, 57, spacedName(rep?.org));
+  text(17, 2, 57, `${[spacedName(rep?.title), spacedName(rep?.name)].filter(Boolean).join('　')}　様`);
 
   // 発信者(査察員:主担当者又は階級上位者の1名=検査員の1人目)。見出しは標題の「通」の位置(AD列)
   text(23, 30, 34, '所　属', { align: 'center' });
@@ -430,8 +435,8 @@ export function addImprovementSheet(wb: ExcelJS.Workbook, c: InspectionCase, fin
     ['', '', 0, 12],
     ['(関係者)', '', 0, 17],
     ['所在地', '', 1, 17],
-    ['社名・職・氏名', rep?.org ?? '', 1, 17],
-    ['', [rep?.title ?? '', spacedName(rep?.name)].filter(Boolean).join('　'), 1, 17],
+    ['社名・職・氏名', spacedName(rep?.org), 1, 17],
+    ['', [spacedName(rep?.title), spacedName(rep?.name)].filter(Boolean).join('　'), 1, 17],
     ['電話', '', 1, 17],
     ['', '', 0, 12],
     ['(担当者)', '', 0, 17],
