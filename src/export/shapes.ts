@@ -52,9 +52,11 @@ function textEm(text: string, narrow: Record<string, number> = {}): number {
 
 /**
  * ＭＳ Ｐゴシック(プロポーショナル)で全角より狭く表示される文字の幅(全角=1)。
- * 普通階・無窓階算定書の「普通　・　無窓」を職場のPCの Excel で測った値(2026年12月12日)
+ * 普通階・無窓階算定書の「普通　・　無窓」を職場のPCの Excel で測った値。
+ * 0.7(2026年12月12日)では丸がやや左に寄ったため、2026年12月21日の写真で測り直した
+ * (「普通　・　無窓」全体が全角約5.67字=空白・中点が各約0.55字)
  */
-export const P_GOTHIC_NARROW: Record<string, number> = { '　': 0.7, '・': 0.7 };
+export const P_GOTHIC_NARROW: Record<string, number> = { '　': 0.55, '・': 0.55 };
 
 /** シートの左上からの位置(px)を、列・行とオフセットに直す */
 function toAnchor(ws: Worksheet, x: number, y: number): Anchor {
