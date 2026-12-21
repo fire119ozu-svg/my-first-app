@@ -155,7 +155,8 @@ const linesOf = (text: string, cols: number) => estimateLines(text, cols * COL_W
 
 /** 「○○株式会社 代表取締役 ○○　○○」 */
 function personLine(p: PersonInfo | undefined): string {
-  return p ? [p.org ?? '', p.title, spacedName(p.name)].map((x) => x.trim()).filter(Boolean).join('　') : '';
+  // 社名・役職の語の間の空白(半角を含む)も全角1字にそろえる
+  return p ? [spacedName(p.org), spacedName(p.title), spacedName(p.name)].filter(Boolean).join('　') : '';
 }
 
 /** 査察員・担当者の「階級　姓　名」 */
@@ -279,8 +280,8 @@ export function addNoticeSheet(
 
   // 名宛人(関係者)
   text(13, 2, 57, site.address);
-  text(15, 2, 57, rep?.org ?? '');
-  text(17, 2, 57, `${[rep?.title ?? '', spacedName(rep?.name)].filter(Boolean).join('　')}　様`);
+  text(15, 2, 57, spacedName(rep?.org));
+  text(17, 2, 57, `${[spacedName(rep?.title), spacedName(rep?.name)].filter(Boolean).join('　')}　様`);
 
   // 発信者(査察員:主担当者又は階級上位者の1名=検査員の1人目)。見出しは標題の「通」の位置(AD列)
   text(23, 30, 34, '所　属', { align: 'center' });
@@ -434,8 +435,8 @@ export function addImprovementSheet(wb: ExcelJS.Workbook, c: InspectionCase, fin
     ['', '', 0, 12],
     ['(関係者)', '', 0, 17],
     ['所在地', '', 1, 17],
-    ['社名・職・氏名', rep?.org ?? '', 1, 17],
-    ['', [rep?.title ?? '', spacedName(rep?.name)].filter(Boolean).join('　'), 1, 17],
+    ['社名・職・氏名', spacedName(rep?.org), 1, 17],
+    ['', [spacedName(rep?.title), spacedName(rep?.name)].filter(Boolean).join('　'), 1, 17],
     ['電話', '', 1, 17],
     ['', '', 0, 12],
     ['(担当者)', '', 0, 17],

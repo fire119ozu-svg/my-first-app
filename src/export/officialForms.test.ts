@@ -10,7 +10,7 @@ const site: SiteInfo = {
   name: '〇〇ビル',
   address: '高知市〇〇町1番1号',
   representative: { org: '〇〇株式会社', title: '代表取締役', name: '高知 太郎' },
-  witness: { org: '〇〇株式会社', title: '総務部', name: '土佐　花子' },
+  witness: { org: '〇〇株式会社', title: '総務部 総務課  課長', name: '土佐　花子' },
 };
 const meta = {
   inspectionDate: '2026-11-27',
@@ -142,7 +142,7 @@ describe('official forms', () => {
     // 所在地・名称・立会者は見出しと値を別のセルに(原本どおり)
     expect(t).toContain('所在地');
     expect(t).toContain('　〇〇ビル');
-    expect(t).toContain('　〇〇株式会社　総務部　土佐　花子　様');
+    expect(t).toContain('　〇〇株式会社　総務部　総務課　課長　土佐　花子　様'); // 役職の語の間の半角空白も全角1字に
     const joined = t.join('');
     expect(joined).toContain('別紙のとおり火災予防上の不備事項があるので、是正するよう指導します。');
     expect(joined).toContain('高知市中央消防署に提出してください。');
