@@ -122,6 +122,15 @@ describe('official forms', () => {
     expect(t).not.toContain('様式第４号の２');
     // 発送番号・日付は原本どおり「防第」「号」「令和」「年」「月」「日」を別々のセルに(数字は空欄)
     for (const w of ['防第', '号', '令和', '年', '月', '日']) expect(t).toContain(w);
+    // 発送番号・年・月・日の数字を入力するセル(結合して中央ぞろえ。番号は「防第」と「号」の間の中央)
+    const ws = (await load(c)).getWorksheet('査察結果通知書')!;
+    const r = (ws.getColumn(41).values as unknown[]).findIndex((v) => v === '防第');
+    for (const [row, col, master] of [[r, 48, 46], [r + 2, 45, 44], [r + 2, 49, 48], [r + 2, 53, 52]]) {
+      const cell = ws.getCell(row, col);
+      expect(cell.isMerged).toBe(true);
+      expect(cell.master.col).toBe(master);
+      expect(cell.master.alignment?.horizontal).toBe('center');
+    }
     expect(t).toContain('高知市〇〇町１番１号');
     expect(t).toContain('〇〇株式会社');
     expect(t).toContain('代表取締役　高知　太郎　様'); // 姓と名の間は全角1字

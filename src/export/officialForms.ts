@@ -265,12 +265,16 @@ export function addNoticeSheet(
 
   // 列番号(原本):A=1, B=2, C=3, I=9, AC=29, AD=30, AI=35, AL=38, AO=41, BE=57
   text(6, 1, 10, hasFindings ? '様式第4号' : '様式第4号の2');
-  // 発送番号・日付(空欄。原本どおり「防第」「令和」を AO 列から、「号」「日」を BC 列まで)
+  // 発送番号・日付(数字は空欄で、入力用のセルを置く。原本どおり「防第」「令和」を AO 列から、「号」「日」を BC 列まで)
   text(9, 41, 45, '防第');
+  text(9, 46, 50, '', { align: 'center' }); // 発送番号を入力するセル(「防第」と「号」の間の中央)
   text(9, 51, 55, '号', { align: 'right' });
   text(11, 41, 43, '令和');
+  text(11, 44, 45, '', { align: 'center' }); // 年・月・日の数字を入力するセル
   text(11, 46, 47, '年', { align: 'center' });
+  text(11, 48, 49, '', { align: 'center' });
   text(11, 50, 51, '月', { align: 'center' });
+  text(11, 52, 53, '', { align: 'center' });
   text(11, 54, 55, '日', { align: 'center' });
 
   // 名宛人(関係者)
