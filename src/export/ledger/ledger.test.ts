@@ -89,6 +89,9 @@ describe('防火対象物台帳', () => {
     expect(v(ws, 'A1')).toBe('防火対象物台帳');
     expect(ws.getCell('A1').font.name).toBe('ＭＳ 明朝');
     expect(ws.getCell('F3').isMerged).toBe(true);
+    // 敷地番号(署所-項-地区-番号)は文字列の書式(「02」の0が消えない)。隣の「-」の書式は変えない
+    for (const a of ['Z1', 'AD1', 'AH1', 'AK1']) expect(ws.getCell(a).numFmt).toBe('@');
+    expect(ws.getCell('AB1').numFmt).not.toBe('@');
     expect(ws.pageSetup.fitToPage).toBe(true);
     // 罫線だけのセルも原本のとおり(結合範囲内は読み込み時に左上の書式が写るため、結合していないセルで確かめる)
     const t = layoutJson.sheets.tobetsu;
