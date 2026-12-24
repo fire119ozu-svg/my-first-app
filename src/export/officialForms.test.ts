@@ -130,6 +130,9 @@ describe('official forms', () => {
       expect(cell.isMerged).toBe(true);
       expect(cell.master.col).toBe(master);
       expect(cell.master.alignment?.horizontal).toBe('center');
+      expect(cell.master.alignment?.vertical).toBe('middle');
+      expect(cell.master.font?.name).toBe('ＭＳ 明朝');
+      expect(cell.master.numFmt).toBe('[<10][DBNum3]0;0'); // 入力した1桁の数字は全角で表示
     }
     expect(t).toContain('高知市〇〇町１番１号');
     expect(t).toContain('〇〇株式会社');

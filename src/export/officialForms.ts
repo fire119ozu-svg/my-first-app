@@ -230,6 +230,12 @@ function addApprovalBox(ws: Worksheet) {
   });
 }
 
+/**
+ * 手で入力する数字の表示形式:10未満は全角(［DBNum3］=全角数字)、10以上は半角。
+ * Excel は数字を入力すると半角で表示するため(利用者の指摘:2026年12月24日)
+ */
+export const HANDWRITTEN_DIGITS = '[<10][DBNum3]0;0';
+
 export function addNoticeSheet(
   wb: ExcelJS.Workbook,
   c: InspectionCase,
@@ -264,18 +270,27 @@ export function addNoticeSheet(
   const text = (row: number, c1: number, c2: number, value: string, o: CellOpts = {}) =>
     put(ws, R(row), c1, R(row) + 1, c2, value, { size, ...o });
 
+  /**
+   * 手で数字を入力するセル(発送番号・年月日)。ＭＳ 明朝・上下左右中央で、
+   * 入力した数字も公用文の書き方(1桁は全角、2桁以上は半角)で表示する表示形式を付ける
+   */
+  const inputCell = (row: number, c1: number, c2: number) => {
+    text(row, c1, c2, '', { align: 'center' });
+    ws.getCell(R(row), c1).numFmt = HANDWRITTEN_DIGITS;
+  };
+
   // 列番号(原本):A=1, B=2, C=3, I=9, AC=29, AD=30, AI=35, AL=38, AO=41, BE=57
   text(6, 1, 10, hasFindings ? '様式第4号' : '様式第4号の2');
   // 発送番号・日付(数字は空欄で、入力用のセルを置く。原本どおり「防第」「令和」を AO 列から、「号」「日」を BC 列まで)
   text(9, 41, 45, '防第');
-  text(9, 46, 50, '', { align: 'center' }); // 発送番号を入力するセル(「防第」と「号」の間の中央)
+  inputCell(9, 46, 50); // 発送番号を入力するセル(「防第」と「号」の間の中央)
   text(9, 51, 55, '号', { align: 'right' });
   text(11, 41, 43, '令和');
-  text(11, 44, 45, '', { align: 'center' }); // 年・月・日の数字を入力するセル
+  inputCell(11, 44, 45); // 年・月・日の数字を入力するセル
   text(11, 46, 47, '年', { align: 'center' });
-  text(11, 48, 49, '', { align: 'center' });
+  inputCell(11, 48, 49);
   text(11, 50, 51, '月', { align: 'center' });
-  text(11, 52, 53, '', { align: 'center' });
+  inputCell(11, 52, 53);
   text(11, 54, 55, '日', { align: 'center' });
 
   // 名宛人(関係者)
