@@ -4,7 +4,7 @@ import { createCase, entryKey, updateEntry } from '../logic/inspectionCase';
 import { makeBuilding } from '../test/fixtures';
 import type { InspectionCase, SiteInfo } from '../types/inspection';
 import { buildWorkbook } from './buildWorkbook';
-import { collectFindings } from './officialForms';
+import { collectFindings, wrapHanging } from './officialForms';
 
 const site: SiteInfo = {
   name: '〇〇ビル',
@@ -203,6 +203,22 @@ describe('official forms', () => {
     // 印刷プレビューと同じく、1行目は「…火災予防」まで、2行目は「条例」から1字下げて始まる
     expect(first.endsWith('火災予防')).toBe(true);
     expect(second).toBe('　条例第40条)');
+  });
+
+  it('指導文が2行になるときは、2行目を1行目の文字の頭の1字左から始める(印刷と同じ全角43字で改行)', async () => {
+    let c = createCase(site, [a], meta);
+    c = updateEntry(c, entryKey('a', 'FM-001'), { result: 'nonCompliant' });
+    const g = texts((await load(c)).getWorksheet('指導事項')!);
+    const text = g.find((t) => t.startsWith('　　政令で定める'))!;
+    const [first, second] = text.split('\n');
+    // 職場のPCの印刷プレビューでは1行目が「…所轄の消」まで入った
+    expect(first).toBe('　　政令で定める資格を有する管理的、監督的な地位にある者を防火管理者に選任し、所轄の消');
+    expect(second).toBe('　防署長に届け出ること。');
+  });
+
+  it('wrapHanging:句読点を行頭に置かず、2行目以降に rest を付ける', () => {
+    expect(wrapHanging('あいう、え', '　', '', 4)).toEqual(['　あいう、', 'え']);
+    expect(wrapHanging('あいうえおかきく', '　　', '　', 4)).toEqual(['　　あい', '　うえお', '　かきく']);
   });
 
   it('選んだ指導文を選んだ順に記載し、改行を含む文は行ごとに字下げする(未選択は標準の指導文)', async () => {
