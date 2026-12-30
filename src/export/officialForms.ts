@@ -422,6 +422,9 @@ export function addGuidanceSheet(wb: ExcelJS.Workbook, c: InspectionCase, findin
   };
 
   // 棟ごとに分けず敷地でまとめ、項目ごとに指導文の下へ棟・場所を書く(2026年12月30日、利用者の指示)
+  // 1行目は敷地の名称(いま使っている様式のとおり「敷地　：　名称」)
+  line(`敷地　：　${c.site.name}`);
+  blank();
   for (const f of findings) {
     line(`${toZenkaku(f.no)}　${f.item.title}について(${formatCitation(f.item.legalBasis)})`, 0);
     // 改行を含む文(例:「下記の方法」に続く(イ)(ロ))は行ごとに字下げする

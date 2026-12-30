@@ -170,6 +170,7 @@ describe('official forms', () => {
     const g = texts(wb.getWorksheet('指導事項')!);
     expect(g).toContain('令和８年11月27日');
     expect(g.some((t) => t.startsWith('棟　：'))).toBe(false);
+    expect(g[g.indexOf('指　　導　　事　　項') + 1]).toBe('敷地　：　〇〇ビル'); // 枠の1行目は敷地の名称
     const i = g.indexOf('１　消火器について(法第17条、令第10条、規則第６条から第９条)');
     expect(g.slice(i, i + 6)).toEqual([
       '１　消火器について(法第17条、令第10条、規則第６条から第９条)',
