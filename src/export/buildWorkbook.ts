@@ -847,15 +847,16 @@ export function buildWorkbook(ExcelJSLib: typeof ExcelJS, c: InspectionCase, opt
     addGuidanceSheet(wb, c, findings);
     addImprovementSheet(wb, c, findings);
   }
-  addChecklistSheet(wb, ctx, exportedAt);
-  addFindingsSheet(wb, ctx);
-  addPerFloorSheet(wb, ctx);
   addPhotoSheet(wb, ctx);
-  addBuildingSheet(wb, ctx);
   // 普通階・無窓階算定書(有効開口部を記録した階ごと)
   addWindowlessForms(wb, c);
   // 防火対象物台帳(台帳表〜テナント台帳)
   addLedgerSheets(wb, c);
+  // チェックリスト・指摘事項・階別記録・対象物情報は一番右(最後)にまとめる(2026年12月30日、利用者の指示)
+  addChecklistSheet(wb, ctx, exportedAt);
+  addFindingsSheet(wb, ctx);
+  addPerFloorSheet(wb, ctx);
+  addBuildingSheet(wb, ctx);
   addViews(wb);
   return wb;
 }

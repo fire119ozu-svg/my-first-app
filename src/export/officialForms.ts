@@ -533,7 +533,8 @@ export function addImprovementSheet(wb: ExcelJS.Workbook, c: InspectionCase, fin
   }));
   for (const x of rows) {
     put(ws, r, 1, r + 1, 1, x.no, { align: 'center', valign: 'middle', border: true });
-    put(ws, r, 2, r + 1, 4, x.title, { valign: 'top', border: true, size: fit(x.title).size });
+    // 指導事項は枠の上下の中央(上揃えだった。2026年12月30日、利用者の指示)
+    put(ws, r, 2, r + 1, 4, x.title, { valign: 'middle', border: true, size: fit(x.title).size });
     put(ws, r, 5, r + 1, 7, '', { border: true });
     put(ws, r, 8, r, 10, '年　　月　　日', { align: 'right', border: true, indent: 1 });
     // ＭＳ 明朝では全角の空白だと列幅に収まらず折り返すため、半角の空白で区切り10ptにする

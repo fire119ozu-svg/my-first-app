@@ -262,6 +262,8 @@ describe('official forms', () => {
     expect(direct.getCell(cell!.address).font.size).toBe(10.5);
     // 番号は枠の中央(縦横とも)
     expect(direct.getCell(cell!.row, 1).alignment).toMatchObject({ horizontal: 'center', vertical: 'middle' });
+    // 指導事項は枠の上下の中央
+    expect(direct.getCell(cell!.address).alignment).toMatchObject({ vertical: 'middle' });
   });
 
   it('keeps two spare rows when there are many findings', async () => {
