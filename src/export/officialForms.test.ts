@@ -191,6 +191,20 @@ describe('official forms', () => {
     expect(g.some((t) => t.startsWith('３　'))).toBe(false);
   });
 
+  it('指導事項の見出しが2行になるときは、2行目を番号の次の位置(全角1字下げ)から始める', async () => {
+    let c = createCase(site, [b], meta);
+    c = updateEntry(c, entryKey('b', 'EV-001'), { result: 'nonCompliant' });
+    const g = texts((await load(c)).getWorksheet('指導事項')!);
+    const heading = g.find((t) => t.startsWith('１　廊下・階段・避難口の物件存置について'))!;
+    const [first, second] = heading.split('\n');
+    expect(second.startsWith('　')).toBe(true);
+    expect(second.startsWith('　　')).toBe(false);
+    expect(heading.replace('\n　', '')).toBe('１　廊下・階段・避難口の物件存置について(法第８条の２の４、令第４条の２の３、火災予防条例第40条)');
+    // 印刷プレビューと同じく、1行目は「…火災予防」まで、2行目は「条例」から1字下げて始まる
+    expect(first.endsWith('火災予防')).toBe(true);
+    expect(second).toBe('　条例第40条)');
+  });
+
   it('選んだ指導文を選んだ順に記載し、改行を含む文は行ごとに字下げする(未選択は標準の指導文)', async () => {
     let c = createCase(site, [a], meta);
     c = updateEntry(c, entryKey('a', 'EQ-001'), {
