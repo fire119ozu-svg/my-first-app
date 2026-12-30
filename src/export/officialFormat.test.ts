@@ -66,7 +66,8 @@ describe('formatPhone(通知書の電話番号にハイフン)', () => {
   it('固定電話は市外局番で区切る', () => {
     expect(formatPhone('0888569902')).toBe('088-856-9902');
     expect(formatPhone('０８８８５６９９０２')).toBe('088-856-9902');
-    expect(formatPhone('0880341111')).toBe('0880-34-1111');
+    expect(formatPhone('0880341111')).toBe('088-034-1111'); // 0880 なども 088 の後で区切る(利用者の指示)
+    expect(formatPhone('0887001111')).toBe('088-700-1111');
     expect(formatPhone('0312345678')).toBe('03-1234-5678');
   });
   it('携帯電話・フリーダイヤル', () => {
