@@ -185,8 +185,6 @@ function height(ws: Worksheet, r: number, lines: number) {
   ws.getRow(r).height = Math.max(LINE + 2, lines * LINE + 4);
 }
 
-/** 文章の行数(結合幅 cols 列ぶん) */
-const linesOf = (text: string, cols: number) => estimateLines(text, cols * COL_WIDTH * 0.95);
 
 /** 「○○株式会社 代表取締役 ○○　○○」 */
 function personLine(p: PersonInfo | undefined): string {
@@ -234,29 +232,41 @@ const STAMP_HEIGHT = 42;
 /** 本文1行の幅(全角の字数)。C〜BE列(55列×12px≒495pt)に11ptの文字で45字。余裕を見て44字 */
 const BODY_LINE_CHARS = 44;
 /**
- * 様式第5号(指導事項)の見出しの1行の字数(全角。半角は0.5)。職場のPCの印刷プレビューで、
- * 1行目は「…火災予防」まで(全角42.5字ぶん)入り、残りが2行目に送られた(2026年12月30日、写真で確認)。
- * 印刷と同じ位置で改行を入れ、2行目を全角1字下げる(画面の表示は印刷より少し詰まって見えることがある)
+ * 様式第5号(指導事項)の1行の字数(全角。半角は0.5)。職場のPCの印刷プレビューで、指導文の1行目は
+ * 字下げの2字を含めて全角43字、見出しは「…火災予防」(42.5字ぶん)まで入った(2026年12月30日、写真で確認)。
+ * 印刷と同じ位置で改行を入れる(画面の表示は印刷より少し詰まって見えることがある)
  */
-const GUIDANCE_LINE_CHARS = 42.5;
+const GUIDANCE_LINE_CHARS = 43;
 /** 行頭に来てはいけない文字(句読点・閉じ括弧) */
 const NO_LINE_START = '、。,.)）」』';
 
 /** 本文を1行の字数で区切る(半角は0.5字。句読点が行頭に来るときは前の行に付ける) */
 export function wrapBody(text: string, max = BODY_LINE_CHARS): string[] {
+  return wrapHanging(text, '', '', max);
+}
+
+/**
+ * 1行目の頭に first、2行目以降の頭に rest を付けて、字下げを含めて1行の字数で区切る
+ * (様式第5号:2行目を1行目の文字の頭の1字左から始める。2026年12月30日、利用者の指示)
+ */
+export function wrapHanging(text: string, first: string, rest: string, max: number): string[] {
   const out: string[] = [];
+  const widthOf = (t: string) => [...t].reduce((w, ch) => w + (/[\x20-\x7e]/.test(ch) ? 0.5 : 1), 0);
   for (const para of text.split('\n')) {
-    let line = '';
-    let w = 0;
+    let line = first;
+    let w = widthOf(first);
+    let body = false;
     for (const ch of para) {
       const cw = /[\x20-\x7e]/.test(ch) ? 0.5 : 1;
-      if (w + cw > max && line && !NO_LINE_START.includes(ch)) {
+      if (w + cw > max && body && !NO_LINE_START.includes(ch)) {
         out.push(line);
-        line = '';
-        w = 0;
+        line = rest;
+        w = widthOf(rest);
+        body = false;
       }
       line += ch;
       w += cw;
+      body = true;
     }
     out.push(line);
   }
@@ -421,11 +431,16 @@ export function addGuidanceSheet(wb: ExcelJS.Workbook, c: InspectionCase, findin
   [2, 3, 4].forEach((r) => (ws.getRow(r).height = 22));
 
   let r = 5;
-  /** lines を渡すと行の高さをその行数にする(改行を入れ済みで、Excel が折り返さない見出し用) */
-  const line = (text: string, indent = 0, lines?: number) => {
-    // 枠線から離すため Excel の字下げ1、さらに段落ごとに全角空白で字下げ
-    put(ws, r, 1, r, 10, `${'　'.repeat(indent)}${text}`, { valign: 'top', indent: 1 });
-    height(ws, r, lines ?? linesOf(`${'　'.repeat(indent)}${text}`, 9.5));
+  /**
+   * 1行を書く。枠線から離すため Excel の字下げ1、さらに段落ごとに全角空白で字下げ。
+   * 1行に入らないときは印刷と同じ位置で改行を入れ、2行目以降は1行目の文字の頭の1字左から始める
+   * (Excel の自動の折り返しだと行頭から始まった。2026年12月30日、利用者の指示)。
+   * 見出しは「１」の次(「１」と項目名の間)を文字の頭とみなし、2行目を全角1字下げる
+   */
+  const line = (text: string, indent = 0, rest = Math.max(0, indent - 1)) => {
+    const lines = wrapHanging(toOfficialDigits(text), '　'.repeat(indent), '　'.repeat(rest), GUIDANCE_LINE_CHARS);
+    put(ws, r, 1, r, 10, lines.join('\n'), { valign: 'top', indent: 1 });
+    height(ws, r, lines.length);
     r++;
   };
   const blank = () => {
@@ -438,10 +453,7 @@ export function addGuidanceSheet(wb: ExcelJS.Workbook, c: InspectionCase, findin
   line(`敷地　：　${c.site.name}`);
   blank();
   for (const f of findings) {
-    // 見出しが2行になるときは、2行目を番号の次(「１」と項目名の間の空白)の位置から始める
-    // (Excel の自動の折り返しだと行頭から始まった。2026年12月30日、利用者の指示)
-    const heading = wrapBody(toOfficialDigits(`${toZenkaku(f.no)}　${f.item.title}について(${formatCitation(f.item.legalBasis)})`), GUIDANCE_LINE_CHARS);
-    line(heading.join('\n　'), 0, heading.length);
+    line(`${toZenkaku(f.no)}　${f.item.title}について(${formatCitation(f.item.legalBasis)})`, 0, 1);
     // 改行を含む文(例:「下記の方法」に続く(イ)(ロ))は行ごとに字下げする
     for (const text of f.instructions) for (const para of text.split('\n')) line(para, 2);
     for (const [text, indent] of placeLines(f, multi)) line(text, indent);
