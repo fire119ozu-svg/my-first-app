@@ -216,6 +216,19 @@ describe('official forms', () => {
     expect(second).toBe('　防署長に届け出ること。');
   });
 
+  it('敷地にかかる指導事項(防火管理・届出)は棟が複数でも棟名を書かず、設備は棟名を書く', async () => {
+    let c = createCase(site, [a, b], meta);
+    c = updateEntry(c, entryKey('a', 'FM-001'), { result: 'nonCompliant', memo: '選任届なし' });
+    c = updateEntry(c, entryKey('a', 'EQ-001'), { result: 'nonCompliant', memo: '２階' });
+    const rows: string[] = [];
+    (await load(c)).getWorksheet('指導事項')!.eachRow((row) => rows.push(String(row.getCell(1).value ?? '')));
+    const i = rows.findIndex((t) => t.startsWith('１　防火管理者の選任について'));
+    const j = rows.findIndex((t) => t.startsWith('２　消火器について'));
+    expect(rows.slice(i, j).some((t) => t.includes('【'))).toBe(false);
+    expect(rows.slice(i, j)).toContain('　　　・選任届なし');
+    expect(rows.slice(j)).toContain('　　　【本館】');
+  });
+
   it('wrapHanging:句読点を行頭に置かず、2行目以降に rest を付ける', () => {
     expect(wrapHanging('あいう、え', '　', '', 4)).toEqual(['　あいう、', 'え']);
     expect(wrapHanging('あいうえおかきく', '　　', '　', 4)).toEqual(['　　あい', '　うえお', '　かきく']);

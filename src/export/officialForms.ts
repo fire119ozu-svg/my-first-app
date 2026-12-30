@@ -97,15 +97,30 @@ export function collectFindings(c: InspectionCase): Finding[] {
  */
 export function placeLines(f: Finding, multi: boolean): [text: string, indent: number][] {
   const out: [string, number][] = [];
-  for (const p of f.places) {
-    const lines = p.memo
+  const memoLines = (p: FindingPlace) =>
+    p.memo
       .split('\n')
       .map((x) => x.trim())
       .filter(Boolean);
+  if (isSiteWide(f.item)) {
+    // 敷地にかかる指導事項(防火管理・届出)は棟名を書かない(2026年12月30日、利用者の指示)。場所のメモは同じ行を1つに
+    const lines = [...new Set(f.places.flatMap(memoLines))];
+    for (const l of lines) out.push([`・${l}`, 3]);
+    return out;
+  }
+  for (const p of f.places) {
     if (multi) out.push([`【${buildingName(p.building, p.bIndex)}】`, 3]);
-    for (const l of lines) out.push([`・${l}`, multi ? 4 : 3]);
+    for (const l of memoLines(p)) out.push([`・${l}`, multi ? 4 : 3]);
   }
   return out;
+}
+
+/**
+ * 棟ではなく敷地(防火対象物の管理)にかかる項目:防火管理(防火管理者・消防計画・訓練・統括・点検報告)と届出。
+ * 設備・避難施設・火気使用設備・危険物・防炎物品は棟にあるものなので棟名を書く
+ */
+export function isSiteWide(item: ChecklistItem): boolean {
+  return item.category === 'fireManagement' || item.category === 'notification';
 }
 
 /** 上下の余白(インチ)の既定値 */
