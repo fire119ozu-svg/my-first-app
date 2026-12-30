@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { createCase, entryKey, updateEntry } from '../logic/inspectionCase';
@@ -132,7 +133,6 @@ describe('official forms', () => {
       expect(cell.master.alignment?.horizontal).toBe('center');
       expect(cell.master.alignment?.vertical).toBe('middle');
       expect(cell.master.font?.name).toBe('ＭＳ 明朝');
-      expect(cell.master.numFmt).toBe('[<10][DBNum3]0;0'); // 入力した1桁の数字は全角で表示
     }
     expect(t).toContain('高知市〇〇町１番１号');
     expect(t).toContain('〇〇株式会社');
@@ -150,6 +150,28 @@ describe('official forms', () => {
     expect(joined).toContain('別紙のとおり火災予防上の不備事項があるので、是正するよう指導します。');
     expect(joined).toContain('高知市中央消防署に提出してください。');
     expect(all).toContain('ＴＥＬ　088-856-0000'); // ハイフン無しで入力してもハイフンを入れる
+  });
+
+  it('通知書の手で入力する数字の欄は、1桁の数字(0〜9)を全角で表示する条件付き書式を持つ', async () => {
+    // 表示形式の [DBNum3] は職場のPCの Excel で効かなかったため、値ごとの条件付き書式にした
+    const c = updateEntry(createCase(site, [a], meta), entryKey('a', 'EQ-001'), { result: 'nonCompliant' });
+    const zip = await JSZip.loadAsync(await buildWorkbook(ExcelJS, c).xlsx.writeBuffer());
+    const sheets = await Promise.all(
+      Object.keys(zip.files)
+        .filter((f) => /^xl\/worksheets\/sheet\d+\.xml$/.test(f))
+        .map((f) => zip.file(f)!.async('string')),
+    );
+    const notices = sheets.filter((x) => x.includes('sqref="AT7"'));
+    expect(notices).toHaveLength(2); // 交付用と決裁用
+    for (const xml of notices) {
+      for (const ref of ['AT7', 'AR9', 'AV9', 'AZ9']) {
+        const block = xml.match(new RegExp(`<conditionalFormatting sqref="${ref}">([\\s\\S]*?)</conditionalFormatting>`))?.[1] ?? '';
+        expect(block.match(/<cfRule /g)).toHaveLength(10);
+        expect(block).toContain('<formula>5</formula>');
+      }
+    }
+    const styles = await zip.file('xl/styles.xml')!.async('string');
+    for (const z of '０１２３４５６７８９') expect(styles).toContain(`formatCode="&quot;${z}&quot;"`);
   });
 
   it('numbers findings across buildings and writes the guidance (様式第5号)', async () => {

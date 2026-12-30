@@ -133,10 +133,15 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
     put(ws, 'A27', '統括防火・防災管理');
   }
   // 敷地番号(署所-項-地区-番号)は手で入力する欄。「02」のような先頭の0が消えないよう文字列の書式にする
-  // (利用者の指摘:2026年12月24日)。書式の object は他のセルと共有していることがあるので複製して変える
+  // (利用者の指摘:2026年12月24日)。入力した番号は上下左右とも中央(2026年12月30日、利用者の指示)。
+  // 書式の object は他のセルと共有していることがあるので複製して変える
   for (const a of ['Z1', 'AD1', 'AH1', 'AK1']) {
     const cell = ws.getCell(a);
-    cell.style = { ...cell.style, numFmt: '@' };
+    cell.style = {
+      ...cell.style,
+      numFmt: '@',
+      alignment: { ...cell.style.alignment, horizontal: 'center', vertical: 'middle' },
+    };
   }
   const s = c.site;
   putFit(ws, 'F3', s.name, { wrap: true });
