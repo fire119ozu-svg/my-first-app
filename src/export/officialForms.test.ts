@@ -81,14 +81,16 @@ describe('official forms', () => {
       // 決裁欄は用紙の最上部・様式番号の上(1行目。1項目5列)、押印欄は2行目
       const ws = wb.getWorksheet('査察結果通知書(決裁用)')!;
       const plainWs = wb.getWorksheet('査察結果通知書')!;
-      expect(ws.getCell(1, 1).value).toBe('係');
-      expect(ws.getCell(1, 26).value).toBe('署長');
+      // 綴じ代で隠れないよう1欄(5列)右へずらし、以前の「主任」の位置(6列目)から始める
+      expect(ws.getCell(1, 1).value).toBeNull();
+      expect(ws.getCell(1, 6).value).toBe('係');
+      expect(ws.getCell(1, 31).value).toBe('署長');
       expect(String(ws.getCell(4, 1).value)).toMatch(/^様式第４号/);
       // 様式の字体は ＭＳ 明朝
       expect(ws.getCell(4, 1).font?.name).toBe('ＭＳ 明朝');
       expect(plainWs.getCell(4, 1).font?.name).toBe('ＭＳ 明朝');
       // 決裁欄と通知書の枠は濃い灰色の細線
-      expect(ws.getCell(1, 1).border?.top?.color?.argb).toBe('FF595959');
+      expect(ws.getCell(1, 6).border?.top?.color?.argb).toBe('FF595959');
       expect(plainWs.getCell(45, 2).border?.top?.color?.argb).toBe('FF595959');
       // 備考欄がある
       expect(plain).toContain('備\n考');
