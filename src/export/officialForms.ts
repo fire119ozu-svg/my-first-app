@@ -231,23 +231,10 @@ function addApprovalBox(ws: Worksheet) {
 }
 
 /**
- * 手で入力した1桁の数字(0〜9)を全角で表示する条件付き書式(2桁以上は半角のまま)。
- * Excel は数字を入力すると半角で表示するため(利用者の指摘:2026年12月24日)。
- * 表示形式の [DBNum3] は職場のPCの Excel で全角にならなかった(2026年12月30日)ため、
- * 「値が N に等しいとき表示形式 "全角のN"」の規則を数字ごとに置く(Excel・LibreOffice とも効く)
+ * 手で入力する数字の表示形式:10未満は全角(［DBNum3］=全角数字)、10以上は半角。
+ * Excel は数字を入力すると半角で表示するため(利用者の指摘:2026年12月24日)
  */
-export function addFullWidthDigitRules(ws: Worksheet, address: string) {
-  ws.addConditionalFormatting({
-    ref: address,
-    rules: Array.from({ length: 10 }, (_, d) => ({
-      type: 'cellIs' as const,
-      operator: 'equal' as const,
-      formulae: [String(d)],
-      priority: 0, // 0 は書き出すときに ExcelJS がシート内で重ならない番号を付ける
-      style: { numFmt: `"${String.fromCharCode(0xff10 + d)}"` },
-    })),
-  });
-}
+export const HANDWRITTEN_DIGITS = '[<10][DBNum3]0;0';
 
 export function addNoticeSheet(
   wb: ExcelJS.Workbook,
@@ -285,11 +272,11 @@ export function addNoticeSheet(
 
   /**
    * 手で数字を入力するセル(発送番号・年月日)。ＭＳ 明朝・上下左右中央で、
-   * 入力した数字も公用文の書き方(1桁は全角、2桁以上は半角)で表示する条件付き書式を付ける
+   * 入力した数字も公用文の書き方(1桁は全角、2桁以上は半角)で表示する表示形式を付ける
    */
   const inputCell = (row: number, c1: number, c2: number) => {
     text(row, c1, c2, '', { align: 'center' });
-    addFullWidthDigitRules(ws, ws.getCell(R(row), c1).address);
+    ws.getCell(R(row), c1).numFmt = HANDWRITTEN_DIGITS;
   };
 
   // 列番号(原本):A=1, B=2, C=3, I=9, AC=29, AD=30, AI=35, AL=38, AO=41, BE=57
