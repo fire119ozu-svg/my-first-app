@@ -91,7 +91,8 @@ export function collectFindings(c: InspectionCase): Finding[] {
 
 /**
  * 指導事項の下に書く指摘箇所の行(字下げは全角空白の数)。
- * 棟が複数の案件は「【棟名】」の見出しの下に、メモを1行ずつ「・」で並べる(メモの改行で場所を分けられる)。
+ * 見出しの言葉は付けない(「指摘箇所」は不要:2026年12月30日、利用者の指示)。
+ * 棟が複数の案件は「【棟名】」の下に、メモを1行ずつ「・」で並べる(メモの改行で場所を分けられる)。
  * 1棟の案件は棟名を書かずメモだけ。メモが無い棟は棟名だけ書く
  */
 export function placeLines(f: Finding, multi: boolean): [text: string, indent: number][] {
@@ -104,7 +105,6 @@ export function placeLines(f: Finding, multi: boolean): [text: string, indent: n
     if (multi) out.push([`【${buildingName(p.building, p.bIndex)}】`, 3]);
     for (const l of lines) out.push([`・${l}`, multi ? 4 : 3]);
   }
-  if (out.length) out.unshift(['〔指摘箇所〕', 2]);
   return out;
 }
 

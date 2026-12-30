@@ -172,10 +172,9 @@ describe('official forms', () => {
     expect(g.some((t) => t.startsWith('棟　：'))).toBe(false);
     expect(g[g.indexOf('指　　導　　事　　項') + 1]).toBe('敷地　：　〇〇ビル'); // 枠の1行目は敷地の名称
     const i = g.indexOf('１　消火器について(法第17条、令第10条、規則第６条から第９条)');
-    expect(g.slice(i, i + 6)).toEqual([
+    expect(g.slice(i, i + 5)).toEqual([
       '１　消火器について(法第17条、令第10条、規則第６条から第９条)',
       '　　建物火災に適応する消火器具を消防法令に定める技術上の基準により設置すること。', // 2棟とも同じ文は1つ
-      '　　〔指摘箇所〕',
       '　　　【本館】',
       '　　　　・屋上:ボイラー設備',
       '　　　【倉庫棟】', // メモが無い棟は棟名だけ
@@ -184,8 +183,9 @@ describe('official forms', () => {
     // texts() は同じ文字列を1つにまとめるので、ここは行の順のまま見る(1列目=結合の左端)
     const rows: string[] = [];
     wb.getWorksheet('指導事項')!.eachRow((row) => rows.push(String(row.getCell(1).value ?? '')));
-    const k = rows.indexOf('　　〔指摘箇所〕', rows.indexOf(g[j]));
-    expect(rows.slice(k, k + 3)).toEqual(['　　〔指摘箇所〕', '　　　【本館】', '　　　　・２階:厨房出入口']);
+    const k = rows.indexOf('　　　【本館】', rows.indexOf(g[j]));
+    expect(rows.slice(k, k + 2)).toEqual(['　　　【本館】', '　　　　・２階:厨房出入口']);
+    expect(rows.some((t) => t.includes('指摘箇所'))).toBe(false);
     expect(g.some((t) => t.startsWith('３　'))).toBe(false);
   });
 
@@ -208,7 +208,7 @@ describe('official forms', () => {
     expect(g[i1 + 1]).toBe('　　前段の文。');
     expect(g[i1 + 2]).toBe('　　（イ）後段の文。');
     // 1棟の案件は棟名を書かず、メモを場所として並べる
-    expect(g.slice(i1 + 3, i1 + 5)).toEqual(['　　〔指摘箇所〕', '　　　・２階']);
+    expect(g[i1 + 3]).toBe('　　　・２階');
     expect(g.some((t) => t.includes('【'))).toBe(false);
     expect(g).not.toContain('　　建物火災に適応する消火器具を消防法令に定める技術上の基準により設置すること。');
   });
