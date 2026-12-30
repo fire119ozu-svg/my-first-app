@@ -233,6 +233,11 @@ const APPROVAL_START = 1 + APPROVAL_SPAN;
 const STAMP_HEIGHT = 42;
 /** 本文1行の幅(全角の字数)。C〜BE列(55列×12px≒495pt)に11ptの文字で45字。余裕を見て44字 */
 const BODY_LINE_CHARS = 44;
+/**
+ * 様式第5号(指導事項)の1行に入る字数(全角)。職場のPCの Excel で約41字入ったので少し控える。
+ * 2行目の字下げ(全角1字)を含めても自動で折り返されないよう、見出しはこの字数で改行を入れる
+ */
+const GUIDANCE_LINE_CHARS = 39;
 /** 行頭に来てはいけない文字(句読点・閉じ括弧) */
 const NO_LINE_START = '、。,.)）」』';
 
@@ -431,7 +436,10 @@ export function addGuidanceSheet(wb: ExcelJS.Workbook, c: InspectionCase, findin
   line(`敷地　：　${c.site.name}`);
   blank();
   for (const f of findings) {
-    line(`${toZenkaku(f.no)}　${f.item.title}について(${formatCitation(f.item.legalBasis)})`, 0);
+    // 見出しが2行になるときは、2行目を番号の次(「１」と項目名の間の空白)の位置から始める
+    // (Excel の自動の折り返しだと行頭から始まった。2026年12月30日、利用者の指示)
+    const heading = wrapBody(toOfficialDigits(`${toZenkaku(f.no)}　${f.item.title}について(${formatCitation(f.item.legalBasis)})`), GUIDANCE_LINE_CHARS);
+    line(heading.join('\n　'), 0);
     // 改行を含む文(例:「下記の方法」に続く(イ)(ロ))は行ごとに字下げする
     for (const text of f.instructions) for (const para of text.split('\n')) line(para, 2);
     for (const [text, indent] of placeLines(f, multi)) line(text, indent);
