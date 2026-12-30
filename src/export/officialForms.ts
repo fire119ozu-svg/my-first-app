@@ -234,10 +234,11 @@ const STAMP_HEIGHT = 42;
 /** 本文1行の幅(全角の字数)。C〜BE列(55列×12px≒495pt)に11ptの文字で45字。余裕を見て44字 */
 const BODY_LINE_CHARS = 44;
 /**
- * 様式第5号(指導事項)の1行に入る字数(全角)。職場のPCの Excel で約41字入ったので少し控える。
- * 2行目の字下げ(全角1字)を含めても自動で折り返されないよう、見出しはこの字数で改行を入れる
+ * 様式第5号(指導事項)の見出しの1行の字数(全角。半角は0.5)。職場のPCの印刷プレビューで、
+ * 1行目は「…火災予防」まで(全角42.5字ぶん)入り、残りが2行目に送られた(2026年12月30日、写真で確認)。
+ * 印刷と同じ位置で改行を入れ、2行目を全角1字下げる(画面の表示は印刷より少し詰まって見えることがある)
  */
-const GUIDANCE_LINE_CHARS = 39;
+const GUIDANCE_LINE_CHARS = 42.5;
 /** 行頭に来てはいけない文字(句読点・閉じ括弧) */
 const NO_LINE_START = '、。,.)）」』';
 
@@ -420,10 +421,11 @@ export function addGuidanceSheet(wb: ExcelJS.Workbook, c: InspectionCase, findin
   [2, 3, 4].forEach((r) => (ws.getRow(r).height = 22));
 
   let r = 5;
-  const line = (text: string, indent = 0) => {
+  /** lines を渡すと行の高さをその行数にする(改行を入れ済みで、Excel が折り返さない見出し用) */
+  const line = (text: string, indent = 0, lines?: number) => {
     // 枠線から離すため Excel の字下げ1、さらに段落ごとに全角空白で字下げ
     put(ws, r, 1, r, 10, `${'　'.repeat(indent)}${text}`, { valign: 'top', indent: 1 });
-    height(ws, r, linesOf(`${'　'.repeat(indent)}${text}`, 9.5));
+    height(ws, r, lines ?? linesOf(`${'　'.repeat(indent)}${text}`, 9.5));
     r++;
   };
   const blank = () => {
@@ -439,7 +441,7 @@ export function addGuidanceSheet(wb: ExcelJS.Workbook, c: InspectionCase, findin
     // 見出しが2行になるときは、2行目を番号の次(「１」と項目名の間の空白)の位置から始める
     // (Excel の自動の折り返しだと行頭から始まった。2026年12月30日、利用者の指示)
     const heading = wrapBody(toOfficialDigits(`${toZenkaku(f.no)}　${f.item.title}について(${formatCitation(f.item.legalBasis)})`), GUIDANCE_LINE_CHARS);
-    line(heading.join('\n　'), 0);
+    line(heading.join('\n　'), 0, heading.length);
     // 改行を含む文(例:「下記の方法」に続く(イ)(ロ))は行ごとに字下げする
     for (const text of f.instructions) for (const para of text.split('\n')) line(para, 2);
     for (const [text, indent] of placeLines(f, multi)) line(text, indent);
