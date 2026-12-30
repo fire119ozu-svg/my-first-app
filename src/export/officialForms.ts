@@ -224,6 +224,11 @@ const GRID_COL_WIDTH = 12 / 7;
 const GRID_ROW = 9.75;
 /** 決裁欄1項目の列数(5列=約45pt。以前の決裁欄と同じ幅) */
 const APPROVAL_SPAN = 5;
+/**
+ * 決裁欄の左端の列。1列目からだと台帳(ファイル)に綴じたときに「係」の欄が綴じ代で少し隠れるため、
+ * 1欄ぶん(5列)右へずらし、以前の「主任」の位置から始める(2026年12月30日、利用者の指示)
+ */
+const APPROVAL_START = 1 + APPROVAL_SPAN;
 /** 押印欄の高さ(pt)。約1.5cm(印刷時) */
 const STAMP_HEIGHT = 42;
 /** 本文1行の幅(全角の字数)。C〜BE列(55列×12px≒495pt)に11ptの文字で45字。余裕を見て44字 */
@@ -258,7 +263,7 @@ export function wrapBody(text: string, max = BODY_LINE_CHARS): string[] {
  */
 function addApprovalBox(ws: Worksheet) {
   APPROVAL_ROLES.forEach((role, i) => {
-    const c1 = 1 + i * APPROVAL_SPAN;
+    const c1 = APPROVAL_START + i * APPROVAL_SPAN;
     const c2 = c1 + APPROVAL_SPAN - 1;
     put(ws, 1, c1, 1, c2, role, { align: 'center', border: true, size: 9, line: light });
     put(ws, 2, c1, 2, c2, '', { border: true, line: light });
