@@ -504,7 +504,11 @@ const CheckItemCard = memo(function CheckItemCard({
         value={entry?.memo ?? ''}
         disabled={readOnly}
         ariaLabel={`${item.title}のメモ`}
-        placeholder={result === 'nonCompliant' ? '指摘箇所など(例:2階 厨房出入口)※指導事項に記載' : 'メモ'}
+        placeholder={
+          result === 'nonCompliant'
+            ? '指摘箇所(1行に1か所。改行で分ける)\n例:地下1階 電気室(標識破損)\n※指導事項に棟名とともに記載'
+            : 'メモ'
+        }
         onChange={(v) => onMemo(key, v)}
       />
       {/* 指導文:判定「否」のとき(または選択済みのとき)に表示 */}

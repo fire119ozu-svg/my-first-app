@@ -160,23 +160,32 @@ describe('official forms', () => {
     c = updateEntry(c, entryKey('a', 'FM-001'), { result: 'compliant' });
 
     const f = collectFindings(c);
-    expect(f.map((x) => [x.no, x.building.id, x.item.id])).toEqual([
-      [1, 'a', 'EQ-001'],
-      [2, 'a', 'FR-001'],
-      [3, 'b', 'EQ-001'],
+    // 同じ項目は棟をまとめて1件(棟ごとに分けない。2026年12月30日、利用者の指示)
+    expect(f.map((x) => [x.no, x.item.id, x.places.map((p) => p.building.id)])).toEqual([
+      [1, 'EQ-001', ['a', 'b']],
+      [2, 'FR-001', ['a']],
     ]);
 
     const wb = await load(c);
     const g = texts(wb.getWorksheet('指導事項')!);
     expect(g).toContain('令和８年11月27日');
-    expect(g).toContain('棟　：　本館');
-    expect(g).toContain('棟　：　倉庫棟');
-    expect(g).toContain('１　消火器について(法第17条、令第10条、規則第６条から第９条)');
-    expect(g).toContain('　　建物火災に適応する消火器具を消防法令に定める技術上の基準により設置すること。');
-    expect(g).toContain('　(屋上:ボイラー設備)');
-    expect(g).toContain('２　防炎物品の使用について(法第８条の３、令第４条の３)');
-    expect(g).toContain('３　消火器について(法第17条、令第10条、規則第６条から第９条)');
-    expect(g.indexOf('棟　：　本館')).toBeLessThan(g.indexOf('棟　：　倉庫棟'));
+    expect(g.some((t) => t.startsWith('棟　：'))).toBe(false);
+    const i = g.indexOf('１　消火器について(法第17条、令第10条、規則第６条から第９条)');
+    expect(g.slice(i, i + 6)).toEqual([
+      '１　消火器について(法第17条、令第10条、規則第６条から第９条)',
+      '　　建物火災に適応する消火器具を消防法令に定める技術上の基準により設置すること。', // 2棟とも同じ文は1つ
+      '　　〔指摘箇所〕',
+      '　　　【本館】',
+      '　　　　・屋上:ボイラー設備',
+      '　　　【倉庫棟】', // メモが無い棟は棟名だけ
+    ]);
+    const j = g.indexOf('２　防炎物品の使用について(法第８条の３、令第４条の３)');
+    // texts() は同じ文字列を1つにまとめるので、ここは行の順のまま見る(1列目=結合の左端)
+    const rows: string[] = [];
+    wb.getWorksheet('指導事項')!.eachRow((row) => rows.push(String(row.getCell(1).value ?? '')));
+    const k = rows.indexOf('　　〔指摘箇所〕', rows.indexOf(g[j]));
+    expect(rows.slice(k, k + 3)).toEqual(['　　〔指摘箇所〕', '　　　【本館】', '　　　　・２階:厨房出入口']);
+    expect(g.some((t) => t.startsWith('３　'))).toBe(false);
   });
 
   it('選んだ指導文を選んだ順に記載し、改行を含む文は行ごとに字下げする(未選択は標準の指導文)', async () => {
@@ -197,7 +206,9 @@ describe('official forms', () => {
     expect(i1).toBeGreaterThan(-1);
     expect(g[i1 + 1]).toBe('　　前段の文。');
     expect(g[i1 + 2]).toBe('　　（イ）後段の文。');
-    expect(g[i1 + 3]).toBe('　(２階)');
+    // 1棟の案件は棟名を書かず、メモを場所として並べる
+    expect(g.slice(i1 + 3, i1 + 5)).toEqual(['　　〔指摘箇所〕', '　　　・２階']);
+    expect(g.some((t) => t.includes('【'))).toBe(false);
     expect(g).not.toContain('　　建物火災に適応する消火器具を消防法令に定める技術上の基準により設置すること。');
   });
 

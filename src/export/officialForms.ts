@@ -38,14 +38,23 @@ const light = { style: 'thin' as const, color: { argb: 'FF595959' } };
 type Line = typeof thin | typeof light;
 
 /** 指導事項(判定「否」)1件 */
-export interface Finding {
-  no: number;
+/** 指摘箇所(棟と、その棟の判定「否」の項目に書いたメモ) */
+export interface FindingPlace {
   building: BuildingInfo;
   bIndex: number;
-  item: ChecklistItem;
   memo: string;
-  /** 指導文(選んだ文。未選択なら標準の指導文) */
+}
+
+/**
+ * 指導事項1件。同じ項目が複数の棟で「否」なら敷地で1件にまとめ、棟ごとの指摘箇所を places に並べる
+ * (2026年12月30日、利用者の指示:棟ごとではなく敷地にまとめ、棟や場所は指導事項の下に書く)
+ */
+export interface Finding {
+  no: number;
+  item: ChecklistItem;
+  /** 指導文(選んだ文。未選択なら標準の指導文)。棟ごとの文を順に並べ、同じ文は1つにする */
   instructions: string[];
+  places: FindingPlace[];
 }
 
 /** 選んだ指導文(空・空白のみの文は除く)。1つも無ければ標準の指導文 */
@@ -54,23 +63,49 @@ export function selectedInstructions(selected: string[] | undefined, itemId: str
   return list.length ? list : [instructionFor(itemId, building)].filter(Boolean);
 }
 
-/** 判定「否」の項目を棟の順・項目の順に通し番号で並べる */
+/**
+ * 判定「否」の項目を、敷地で項目ごとにまとめて通し番号で並べる。
+ * 順は棟の順・項目の順で最初に出てきた順(1棟目の項目が先、2棟目で初めて出た項目はその後)
+ */
 export function collectFindings(c: InspectionCase): Finding[] {
-  let no = 0;
-  return c.buildings.flatMap((building, bIndex) =>
-    checklistOf(c, building.id)
-      .filter((id) => c.entries[entryKey(building.id, id)]?.result === 'nonCompliant')
-      .map((id) => getChecklistItem(id))
-      .filter((i): i is ChecklistItem => i !== undefined)
-      .map((item) => ({
-        no: ++no,
-        building,
-        bIndex,
-        item,
-        memo: c.entries[entryKey(building.id, item.id)]?.memo.trim() ?? '',
-        instructions: selectedInstructions(c.entries[entryKey(building.id, item.id)]?.instructions, item.id, building),
-      })),
-  );
+  const byItem = new Map<string, Finding>();
+  c.buildings.forEach((building, bIndex) => {
+    for (const id of checklistOf(c, building.id)) {
+      const entry = c.entries[entryKey(building.id, id)];
+      if (entry?.result !== 'nonCompliant') continue;
+      const item = getChecklistItem(id);
+      if (!item) continue;
+      let f = byItem.get(id);
+      if (!f) {
+        f = { no: byItem.size + 1, item, instructions: [], places: [] };
+        byItem.set(id, f);
+      }
+      for (const text of selectedInstructions(entry.instructions, id, building)) {
+        if (!f.instructions.includes(text)) f.instructions.push(text);
+      }
+      f.places.push({ building, bIndex, memo: entry.memo.trim() });
+    }
+  });
+  return [...byItem.values()];
+}
+
+/**
+ * 指導事項の下に書く指摘箇所の行(字下げは全角空白の数)。
+ * 棟が複数の案件は「【棟名】」の見出しの下に、メモを1行ずつ「・」で並べる(メモの改行で場所を分けられる)。
+ * 1棟の案件は棟名を書かずメモだけ。メモが無い棟は棟名だけ書く
+ */
+export function placeLines(f: Finding, multi: boolean): [text: string, indent: number][] {
+  const out: [string, number][] = [];
+  for (const p of f.places) {
+    const lines = p.memo
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (multi) out.push([`【${buildingName(p.building, p.bIndex)}】`, 3]);
+    for (const l of lines) out.push([`・${l}`, multi ? 4 : 3]);
+  }
+  if (out.length) out.unshift(['〔指摘箇所〕', 2]);
+  return out;
 }
 
 /** 上下の余白(インチ)の既定値 */
@@ -386,19 +421,12 @@ export function addGuidanceSheet(wb: ExcelJS.Workbook, c: InspectionCase, findin
     r++;
   };
 
-  let current: BuildingInfo | null = null;
+  // 棟ごとに分けず敷地でまとめ、項目ごとに指導文の下へ棟・場所を書く(2026年12月30日、利用者の指示)
   for (const f of findings) {
-    if (f.building !== current) {
-      current = f.building;
-      if (r > 5) blank();
-      // 棟の表示(1棟のみの場合は対象物名称)
-      line(`棟　：　${multi ? buildingName(f.building, f.bIndex) : c.site.name}`);
-      blank();
-    }
     line(`${toZenkaku(f.no)}　${f.item.title}について(${formatCitation(f.item.legalBasis)})`, 0);
     // 改行を含む文(例:「下記の方法」に続く(イ)(ロ))は行ごとに字下げする
     for (const text of f.instructions) for (const para of text.split('\n')) line(para, 2);
-    if (f.memo) line(`(${f.memo})`, 1);
+    for (const [text, indent] of placeLines(f, multi)) line(text, indent);
     blank();
   }
   // 枠を用紙の下端近くまで伸ばす(いま使っている様式と同じ見た目にする)。内容が1ページを超える場合はそのまま
