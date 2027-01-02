@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getChecklistItem } from '../data/checklistItems';
 import { makeBuilding } from '../test/fixtures';
-import { addFloorDefect, addPhotoToOpening, createCase, entryKey, judgeFromField, removeFloorDefect, setOpeningRecord, updateEntry } from './inspectionCase';
+import { addEquipmentRecord, addFloorDefect, addPhotoToOpening, createCase, moveEquipmentPhoto, entryKey, judgeFromField, removeFloorDefect, setOpeningRecord, updateEntry } from './inspectionCase';
 import { defectLine, entryNoteLines, guidanceLines, isPreCheck, isWholeBuilding } from './phases';
 import type { OpeningFloorRecord } from '../types/inspection';
 
@@ -82,5 +82,22 @@ describe('現場チェックの有効開口部', () => {
     expect(c.buildings[0].openingRecords[0].openings[0].photoCaptions).toEqual({ p1: '北面' });
     c = addPhotoToOpening(c, b.id, '3', undefined, 'p2', '');
     expect(c.buildings[0].openingRecords[0].photoIds).toEqual(['p2']);
+  });
+});
+
+describe('設備等の記録の写真', () => {
+  it('別の設備・別の階の記録へ移す(コメントも)', () => {
+    const b = makeBuilding();
+    let c = createCase({ name: 'x', address: '' } as never, [b], { inspectionDate: '2026-12-03', inspectors: [], office: { department: '', phone: '' } });
+    const k1 = entryKey(b.id, 'FU-005');
+    const k2 = entryKey(b.id, 'HZ-001');
+    c = addEquipmentRecord(c, k1, { floor: '1', place: '電気室', date: '', number: '', photoIds: ['p1'], photoCaptions: { p1: 'キュービクル' } });
+    c = addEquipmentRecord(c, k2, { floor: '2', place: '倉庫', date: '', number: '' });
+    const from = c.entries[k1].equipmentRecords![0].id;
+    const to = c.entries[k2].equipmentRecords![0].id;
+    c = moveEquipmentPhoto(c, { key: k1, recordId: from }, { key: k2, recordId: to }, 'p1');
+    expect(c.entries[k1].equipmentRecords![0].photoIds).toEqual([]);
+    expect(c.entries[k2].equipmentRecords![0].photoIds).toEqual(['p1']);
+    expect(c.entries[k2].equipmentRecords![0].photoCaptions).toEqual({ p1: 'キュービクル' });
   });
 });

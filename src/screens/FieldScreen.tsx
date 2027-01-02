@@ -34,6 +34,7 @@ import {
   removeFloorDefect,
   setOpeningRecord,
   addPhotoToOpening,
+  moveEquipmentPhoto,
   setPhotoCaption,
   updateEntryField,
   updateEquipmentRecord,
@@ -162,6 +163,15 @@ export function FieldScreen({ caseId }: { caseId: string }) {
   const multi = data.buildings.length > 1;
   const site = { siteArea: data.site.siteArea };
   const keyOf = (itemId: string) => entryKey(building.id, itemId);
+  /** 設備等の記録の写真の移し先:この棟の記録すべて(別の階・別の設備も。キーは「結果キー#記録ID」) */
+  const recordTargets: MoveTarget[] = fieldItems.filter(hasEquipmentRecords).flatMap((item) => {
+    const list = recordsOf(data.entries[keyOf(item.id)]);
+    return list.map((r) => {
+      const n = list.filter((x) => x.floor === r.floor).indexOf(r) + 1;
+      const where = [floorLabel(r.floor), r.place.trim()].filter(Boolean).join(' ');
+      return { key: `${keyOf(item.id)}#${r.id}`, label: `${where} ${recordName(item.id, r)} 記録${n}` };
+    });
+  });
 
   const shown = fieldItems.filter((i) => {
     if (f === WHOLE) return isWholeBuilding(i);
@@ -273,6 +283,11 @@ export function FieldScreen({ caseId }: { caseId: string }) {
                   for (const pid of rec?.photoIds ?? []) void deletePhoto(pid).catch(() => undefined);
                 }}
                 recordPhotos={{
+                  targets: recordTargets,
+                  move: (recId, pid, toKey) => {
+                    const [toEntry, toRec] = toKey.split('#');
+                    commit((c) => moveEquipmentPhoto(c, { key: keyOf(item.id), recordId: recId }, { key: toEntry, recordId: toRec }, pid));
+                  },
                   pending: (recId) => pendingPhotos[`${keyOf(item.id)}#${recId}`] ?? 0,
                   add: (recId, files) => void onAddPhotos(keyOf(item.id), files, floorLabel(f), recId),
                   remove: (recId, pid) => {
@@ -465,6 +480,9 @@ function FieldItem(props: {
 
 /** 設備等の記録(届出ごと)の写真の操作 */
 interface RecordPhotoHandlers {
+  /** 移し先(キーは「結果キー#記録ID」) */
+  targets: MoveTarget[];
+  move: (recordId: string, photoId: string, toKey: string) => void;
   pending: (recordId: string) => number;
   add: (recordId: string, files: File[]) => void;
   remove: (recordId: string, photoId: string) => void;
@@ -570,6 +588,8 @@ function EquipmentRecords(props: {
             onAdd={(files) => photos.add(r.id, files)}
             onRemove={(pid) => photos.remove(r.id, pid)}
             onCaption={(pid, caption) => photos.caption(r.id, pid, caption)}
+            moveTargets={photos.targets.filter((t) => !t.key.endsWith(`#${r.id}`))}
+            onMove={(pid, to) => photos.move(r.id, pid, to)}
           />
         </div>
       ))}

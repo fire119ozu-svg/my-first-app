@@ -444,3 +444,42 @@ export function addPhotoToOpening(
     updatedAt: now.toISOString(),
   };
 }
+
+/**
+ * 設備等の記録(届出ごと)の写真を、同じ棟のほかの記録(別の階・別の設備も可)へ移す。コメントも一緒に移す
+ * (撮る記録を間違えたとき用。試験版:2027年1月2日、利用者の指示)
+ */
+export function moveEquipmentPhoto(
+  c: InspectionCase,
+  from: { key: string; recordId: string },
+  to: { key: string; recordId: string },
+  photoId: string,
+  now = new Date(),
+): InspectionCase {
+  const src = c.entries[from.key]?.equipmentRecords?.find((r) => r.id === from.recordId);
+  if (!src?.photoIds?.includes(photoId)) return c;
+  if (!c.entries[to.key]?.equipmentRecords?.some((r) => r.id === to.recordId)) return c;
+  const caption = src.photoCaptions?.[photoId] ?? '';
+  let next = updateEquipmentRecord(
+    c,
+    from.key,
+    from.recordId,
+    (r) => {
+      const { [photoId]: _c, ...photoCaptions } = r.photoCaptions ?? {};
+      void _c;
+      return { photoIds: (r.photoIds ?? []).filter((p) => p !== photoId), photoCaptions };
+    },
+    now,
+  );
+  next = updateEquipmentRecord(
+    next,
+    to.key,
+    to.recordId,
+    (r) => ({
+      photoIds: [...(r.photoIds ?? []), photoId],
+      photoCaptions: caption ? { ...r.photoCaptions, [photoId]: caption } : (r.photoCaptions ?? {}),
+    }),
+    now,
+  );
+  return next;
+}
