@@ -3,7 +3,7 @@
  * 毎回計算するものではないため折りたたんでおき、タップで開く。
  * 階ごとに床面積と開口部(幅×高さ×箇所数)を入力すると、普通階/無窓階を自動で表示する。
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FormErrors } from '../logic/buildingForm';
 import { floorLabel } from '../logic/floors';
 import {
@@ -338,6 +338,12 @@ function RecordCard(props: {
   );
 }
 
+/**
+ * 現場チェックの「この階の有効開口部を入力」から移ってきたときの目印(sessionStorage。{ buildingId, floor })。
+ * その棟の有効開口部を開き、その階の記録が無ければ追加する(試験版:2027年1月2日)
+ */
+export const OPENING_HINT_KEY = 'openingHint';
+
 export function OpeningRecordsInput(props: {
   buildingId: string;
   /** 規模で入力した各階の床面積(階を選んだときの初期値) */
@@ -353,6 +359,25 @@ export function OpeningRecordsInput(props: {
   const target: PhotoTarget = { buildingId, photos };
   const hasError = Object.keys(errors).some((k) => k.startsWith('opening'));
   const [open, setOpen] = useState(false);
+  const section = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let hint: { buildingId?: string; floor?: FloorKey } | null = null;
+    try {
+      hint = JSON.parse(sessionStorage.getItem(OPENING_HINT_KEY) ?? 'null');
+    } catch {
+      hint = null;
+    }
+    if (!hint || hint.buildingId !== buildingId || !hint.floor) return;
+    sessionStorage.removeItem(OPENING_HINT_KEY);
+    setOpen(true);
+    const fl = hint.floor;
+    if (!records.some((r) => r.floor === fl)) {
+      onChange([...records, { ...emptyOpeningRecord(fl), floorArea: floorAreas[fl] ?? '' }]);
+    }
+    setTimeout(() => section.current?.scrollIntoView({ block: 'start' }), 50);
+    // 最初に開いたときだけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // 入力に不備があるときは閉じたままにしない
   const shown = open || hasError;
   const judged = records.filter((r) => r.floor).map((r) => ({ floor: r.floor, ...judgeRecordForm(r) }));
@@ -368,7 +393,7 @@ export function OpeningRecordsInput(props: {
   };
 
   return (
-    <div className={`opening-section${hasError ? ' has-error' : ''}`}>
+    <div ref={section} className={`opening-section${hasError ? ' has-error' : ''}`}>
       <button type="button" className="opening-toggle" aria-expanded={shown} onClick={() => setOpen(!shown)}>
         <span className="opening-toggle-text">
           <span>有効開口部(無窓階の判定)</span>

@@ -31,6 +31,8 @@ import { loadInspectors, loadOffice, storeInspectors, storeOffice } from '../sto
 import { splitLegacyBuilding, type LegacyBuilding } from '../storage/migrate';
 import type { InspectionCase, Inspector, OfficeInfo } from '../types/inspection';
 import { storageKey } from '../channel';
+import { CaseTabs } from '../components/CaseTabs';
+import { OPENING_HINT_KEY } from '../components/OpeningRecordsInput';
 
 interface MetaForm {
   inspectionDate: string;
@@ -243,6 +245,11 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
   const [removedPhotos, setRemovedPhotos] = useState<string[]>([]);
   /** 編集前の内容(JSON)。これと違うときだけ編集中の下書きを残す */
   const [original, setOriginal] = useState<string | null>(null);
+  // 現場チェックの「この階の有効開口部を入力」から来たときは、その棟を表示する(試験版)
+  const hintBuilding = draft ? openingHintBuilding(draft.buildings.map((x) => x.id)) : -1;
+  useEffect(() => {
+    if (hintBuilding >= 0) setActive(hintBuilding);
+  }, [hintBuilding]);
   /** 保存していない編集内容を復元したか */
   const [restored, setRestored] = useState(false);
 
@@ -452,7 +459,10 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
             </button>
           )
         }
-      />
+      >
+        {/* 保存を押さずにほかの画面へ移っても、入力途中は案件ごとの下書きとして残る */}
+        {isEdit && caseId && <CaseTabs caseId={caseId} active="edit" />}
+      </Header>
       <main className="app-main">
         {isEdit && restored && (
           <div className="draft-notice" role="status">
@@ -614,4 +624,14 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
       </footer>
     </>
   );
+}
+
+/** 現場チェックから有効開口部の入力に来たときの棟の番号(無ければ -1) */
+function openingHintBuilding(ids: string[]): number {
+  try {
+    const hint = JSON.parse(sessionStorage.getItem(OPENING_HINT_KEY) ?? 'null') as { buildingId?: string } | null;
+    return hint?.buildingId ? ids.indexOf(hint.buildingId) : -1;
+  } catch {
+    return -1;
+  }
 }

@@ -10,6 +10,7 @@ import type {
   CaseStatus,
   CheckEntry,
   CheckResult,
+  FloorDefect,
   InspectionCase,
   Inspector,
   ItemFieldValue,
@@ -210,7 +211,7 @@ function splitKey(key: string): { buildingId: string; itemId: string } {
 export function updateEntry(
   c: InspectionCase,
   key: string,
-  patch: Partial<Pick<CheckEntry, 'result' | 'memo' | 'fields' | 'photoIds' | 'photoCaptions' | 'instructions'>>,
+  patch: Partial<Pick<CheckEntry, 'result' | 'memo' | 'fields' | 'photoIds' | 'photoCaptions' | 'instructions' | 'floorDefects'>>,
   now = new Date(),
 ): InspectionCase {
   const ts = now.toISOString();
@@ -305,3 +306,46 @@ export const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
   inspecting: '検査中',
   completed: '完了',
 };
+
+/** 現場チェック:不備を1件追加する(試験版) */
+export function addFloorDefect(
+  c: InspectionCase,
+  key: string,
+  defect: Omit<FloorDefect, 'id'>,
+  now = new Date(),
+): InspectionCase {
+  const list = c.entries[key]?.floorDefects ?? [];
+  return updateEntry(c, key, { floorDefects: [...list, { id: newId(), ...defect }] }, now);
+}
+
+/** 現場チェック:不備を直す(種類・メモ) */
+export function updateFloorDefect(
+  c: InspectionCase,
+  key: string,
+  id: string,
+  patch: Partial<Pick<FloorDefect, 'kind' | 'memo'>>,
+  now = new Date(),
+): InspectionCase {
+  const list = (c.entries[key]?.floorDefects ?? []).map((d) => (d.id === id ? { ...d, ...patch } : d));
+  return updateEntry(c, key, { floorDefects: list }, now);
+}
+
+/** 現場チェック:不備を消す */
+export function removeFloorDefect(c: InspectionCase, key: string, id: string, now = new Date()): InspectionCase {
+  const list = (c.entries[key]?.floorDefects ?? []).filter((d) => d.id !== id);
+  return updateEntry(c, key, { floorDefects: list }, now);
+}
+
+/**
+ * 適否判定:未判定の項目を現場の記録で判定する(不備あり=否、なし=適)。判定済みの項目は変えない。
+ * 対象は itemKeys(結果のキー)に限る
+ */
+export function judgeFromField(c: InspectionCase, itemKeys: string[], now = new Date()): InspectionCase {
+  let next = c;
+  for (const key of itemKeys) {
+    const entry = next.entries[key];
+    if (entry?.result) continue;
+    next = updateEntry(next, key, { result: (entry?.floorDefects?.length ?? 0) > 0 ? 'nonCompliant' : 'compliant' }, now);
+  }
+  return next;
+}

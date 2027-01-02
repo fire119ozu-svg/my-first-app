@@ -13,6 +13,7 @@
  *   5. 対象物情報     … 入力した対象物情報と届出状況
  */
 import { addLedgerSheets } from './ledger/ledger';
+import { entryNoteLines } from '../logic/phases';
 import type ExcelJS from 'exceljs';
 import { addGuidanceSheet, addImprovementSheet, addNoticeSheet, collectFindings } from './officialForms';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
@@ -311,7 +312,7 @@ function addChecklistSheet(wb: Workbook, ctx: Ctx, exportedAt: Date) {
       formatLegal(item.legalBasis),
       formatResult(result, item.category),
       record,
-      entry?.memo ?? '',
+      entryNoteLines(entry).join('\n'),
     ];
     row.eachCell({ includeEmpty: true }, (cell, col) => {
       if (col === 1) style(cell, { center: true });
@@ -391,7 +392,7 @@ function addFindingsSheet(wb: Workbook, ctx: Ctx) {
       idx + 1,
       withBuilding(ctx, x, `${x.item.title}\n(${x.item.id})`, '\n'),
       formatLegal(x.item.legalBasis),
-      entry?.memo || '(指摘内容未記入)',
+      entryNoteLines(entry).join('\n') || '(指摘内容未記入)',
       recordText(ctx, x),
     ];
     row.eachCell({ includeEmpty: true }, (cell, col) => style(cell, { center: col === 1 }));
@@ -711,7 +712,7 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
           return {
             heading: `${prefix}No.${x.no} ${x.item.title}(${x.item.id}) 判定:${formatResult(entry?.result, x.item.category)}`,
             headColor: RESULT_STYLE[entry?.result ?? 'pending'].color,
-            memo: entry?.memo ?? '',
+            memo: entryNoteLines(entry).join('\n'),
             photos: itemPhotos(ctx, x.key),
             captions: entry?.photoCaptions ?? {},
           };

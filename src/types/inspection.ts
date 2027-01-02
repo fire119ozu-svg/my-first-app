@@ -471,8 +471,24 @@ export interface CheckEntry {
    * 未選択(undefined または空)のときは標準の指導文を使う。
    */
   instructions?: string[];
+  /**
+   * 現場チェック(階ごと)で入力した不備(試験版:2027年1月2日、利用者の指示)。
+   * 適否は適否判定の画面でまとめて決める(不備があれば「否」の候補)。以前の案件には無い(空として扱う)
+   */
+  floorDefects?: FloorDefect[];
   /** ISO 8601 */
   updatedAt: string;
+}
+
+/** 現場チェックで入力した不備(1件) */
+export interface FloorDefect {
+  id: string;
+  /** 階(FloorKey)。階によらないもの(届出など)は '' */
+  floor: FloorKey;
+  /** 不備の種類(例:未設置、未警戒、物件存置) */
+  kind: string;
+  /** 場所・内容(例:電気室) */
+  memo: string;
 }
 
 export type CaseStatus = 'draft' | 'inspecting' | 'completed';
