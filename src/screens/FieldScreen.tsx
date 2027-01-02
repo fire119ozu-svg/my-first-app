@@ -44,6 +44,7 @@ import {
 } from '../logic/inspectionCase';
 import {
   emptyOpeningRecord,
+  judgeRecordForm,
   openingPlace,
   toOpeningRecordForms,
   validateOpeningRecords,
@@ -649,7 +650,9 @@ function FieldOpening(props: {
   };
   const saved = building.openingRecords.find((r) => r.floor === floor);
   const [form, setForm] = useState<OpeningRecordForm | null>(() => (saved ? toOpeningRecordForms([saved])[0] : null));
-  const [open, setOpen] = useState(false);
+  // 記録済みの階は閉じた状態で始める(開口部が多いと設備の項目まで遠くなるため。2027年1月2日、利用者の指示)
+  const [open, setOpen] = useState(!saved);
+  const section = useRef<HTMLElement>(null);
   const [pending, setPending] = useState<Record<string, number>>({});
   const latest = useRef(form);
   latest.current = form;
@@ -742,10 +745,43 @@ function FieldOpening(props: {
   };
 
   const errors = form ? validateOpeningRecords([form], [floor]).errors : {};
-  const shown = open || !!form;
+  const j = form ? judgeRecordForm(form) : null;
+  const summary = !form
+    ? '未記録'
+    : [
+        j?.result ? (j.result === 'windowless' ? '無窓階' : '普通階') + (j.unmeasured ? '(暫定)' : '') : '判定なし',
+        `開口部${form.openings.length}件`,
+        form.photoIds.length + form.openings.reduce((n, o) => n + o.photoIds.length, 0)
+          ? `写真${form.photoIds.length + form.openings.reduce((n, o) => n + o.photoIds.length, 0)}枚`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('・');
+  const close = () => {
+    setOpen(false);
+    // 閉じたら見出しが画面に入るように戻す(下のほうで閉じたとき、設備の項目へすぐ移れるように)
+    requestAnimationFrame(() => section.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  };
   return (
-    <section className="section field-opening">
-      <h2 className="section-title">有効開口部(無窓階の判定)</h2>
+    <section ref={section} className="section field-opening">
+      {form ? (
+        <button
+          type="button"
+          className={`opening-toggle field-opening-toggle${j?.result ? ` ${j.result}` : ''}`}
+          aria-expanded={open}
+          onClick={() => (open ? close() : setOpen(true))}
+        >
+          <span className="opening-toggle-text">
+            <span>有効開口部(無窓階の判定)</span>
+            <small>{summary}</small>
+          </span>
+          <span className="opening-toggle-mark" aria-hidden="true">
+            {open ? '▾' : '▸'}
+          </span>
+        </button>
+      ) : (
+        <h2 className="section-title">有効開口部(無窓階の判定)</h2>
+      )}
       {!form && (
         <>
           <p className="muted">この階は未記録です。</p>
@@ -763,7 +799,7 @@ function FieldOpening(props: {
           )}
         </>
       )}
-      {shown && form && (
+      {open && form && (
         <fieldset className="field-opening-body" disabled={readOnly}>
           <RecordCard
             record={form}
@@ -779,6 +815,9 @@ function FieldOpening(props: {
               for (const id of ids) void deletePhoto(id).catch(() => undefined);
             }}
           />
+          <button type="button" className="secondary-btn field-opening-close" onClick={close}>
+            ▴ 有効開口部を閉じる
+          </button>
         </fieldset>
       )}
     </section>

@@ -1407,3 +1407,6 @@ fieldset.item-field > legend + * { clear: both; }
   font-size: 16px;
   border-radius: 8px;
 }
+.field-opening-toggle.windowless small { color: #c62828; font-weight: 600; }
+.field-opening-close { width: 100%; min-height: 44px; margin-top: 8px; }
+.field-opening { scroll-margin-top: 140px; }
