@@ -55,6 +55,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.beta-badge {
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fff3c4;
+  color: #7a4b00;
+  font-size: 0.8rem;
+  vertical-align: middle;
+}
 .header-side { display: flex; }
 .header-side.right { justify-content: flex-end; }
 .header-btn {

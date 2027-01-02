@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { IS_BETA } from '../channel';
 
 interface Props {
   title: string;
@@ -13,7 +14,10 @@ export function Header({ title, left, right, children }: Props) {
     <header className="app-header">
       <div className="header-bar">
         <div className="header-side">{left}</div>
-        <h1>{title}</h1>
+        <h1>
+          {IS_BETA && <span className="beta-badge">試験版</span>}
+          {title}
+        </h1>
         <div className="header-side right">{right}</div>
       </div>
       {children}
