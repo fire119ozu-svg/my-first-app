@@ -483,3 +483,54 @@ export function moveEquipmentPhoto(
   );
   return next;
 }
+
+/**
+ * 設備等の記録(届出ごと)の写真を、その項目の写真(不備などの写真)へ移す。
+ * 項目の写真は、コメントが階の名前で始まるものをその階の写真として表示するので、階の名前で始まらなければ頭に付ける
+ */
+export function moveRecordPhotoToEntry(c: InspectionCase, key: string, recordId: string, photoId: string, floorName: string, now = new Date()): InspectionCase {
+  const rec = c.entries[key]?.equipmentRecords?.find((r) => r.id === recordId);
+  if (!rec?.photoIds?.includes(photoId)) return c;
+  const old = (rec.photoCaptions?.[photoId] ?? '').trim();
+  const caption = old.startsWith(floorName) ? old : [floorName, old].filter(Boolean).join(' ');
+  let next = updateEquipmentRecord(
+    c,
+    key,
+    recordId,
+    (r) => {
+      const { [photoId]: _c, ...photoCaptions } = r.photoCaptions ?? {};
+      void _c;
+      return { photoIds: (r.photoIds ?? []).filter((p) => p !== photoId), photoCaptions };
+    },
+    now,
+  );
+  next = addEntryPhoto(next, key, photoId, now);
+  return setPhotoCaption(next, key, photoId, caption, now);
+}
+
+/** 項目の写真(不備などの写真)を、設備等の記録(届出ごと。同じ棟のほかの設備も可)へ移す。コメントも一緒に移す */
+export function moveEntryPhotoToRecord(
+  c: InspectionCase,
+  fromKey: string,
+  photoId: string,
+  to: { key: string; recordId: string },
+  now = new Date(),
+): InspectionCase {
+  const entry = c.entries[fromKey];
+  if (!entry?.photoIds?.includes(photoId)) return c;
+  if (!c.entries[to.key]?.equipmentRecords?.some((r) => r.id === to.recordId)) return c;
+  const caption = entry.photoCaptions?.[photoId] ?? '';
+  const { [photoId]: _c, ...photoCaptions } = entry.photoCaptions ?? {};
+  void _c;
+  const next = updateEntry(c, fromKey, { photoIds: entry.photoIds.filter((p) => p !== photoId), photoCaptions }, now);
+  return updateEquipmentRecord(
+    next,
+    to.key,
+    to.recordId,
+    (r) => ({
+      photoIds: [...(r.photoIds ?? []), photoId],
+      photoCaptions: caption ? { ...r.photoCaptions, [photoId]: caption } : (r.photoCaptions ?? {}),
+    }),
+    now,
+  );
+}

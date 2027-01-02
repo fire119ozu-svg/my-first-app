@@ -35,6 +35,8 @@ import {
   setOpeningRecord,
   addPhotoToOpening,
   moveEquipmentPhoto,
+  moveEntryPhotoToRecord,
+  moveRecordPhotoToEntry,
   setPhotoCaption,
   updateEntryField,
   updateEquipmentRecord,
@@ -282,11 +284,30 @@ export function FieldScreen({ caseId }: { caseId: string }) {
                   commit((c) => removeEquipmentRecord(c, keyOf(item.id), id));
                   for (const pid of rec?.photoIds ?? []) void deletePhoto(pid).catch(() => undefined);
                 }}
+                itemPhotoMove={
+                  hasEquipmentRecords(item) && recordTargets.length
+                    ? {
+                        targets: recordTargets,
+                        move: (pid, toKey) => {
+                          const [toEntry, toRec] = toKey.split('#');
+                          commit((c) => moveEntryPhotoToRecord(c, keyOf(item.id), pid, { key: toEntry, recordId: toRec }));
+                        },
+                      }
+                    : undefined
+                }
                 recordPhotos={{
-                  targets: recordTargets,
+                  // 移し先には、この項目の写真(不備などの写真)も入れる
+                  targets: [
+                    { key: `${keyOf(item.id)}#${ITEM_PHOTOS}`, label: `${floorLabel(f)} ${item.title}(不備などの写真)` },
+                    ...recordTargets,
+                  ],
                   move: (recId, pid, toKey) => {
                     const [toEntry, toRec] = toKey.split('#');
-                    commit((c) => moveEquipmentPhoto(c, { key: keyOf(item.id), recordId: recId }, { key: toEntry, recordId: toRec }, pid));
+                    commit((c) =>
+                      toRec === ITEM_PHOTOS
+                        ? moveRecordPhotoToEntry(c, toEntry, recId, pid, floorLabel(f))
+                        : moveEquipmentPhoto(c, { key: keyOf(item.id), recordId: recId }, { key: toEntry, recordId: toRec }, pid),
+                    );
                   },
                   pending: (recId) => pendingPhotos[`${keyOf(item.id)}#${recId}`] ?? 0,
                   add: (recId, files) => void onAddPhotos(keyOf(item.id), files, floorLabel(f), recId),
@@ -348,6 +369,8 @@ function FieldItem(props: {
   onChangeRecord: (id: string, patch: Partial<Omit<EquipmentRecord, 'id' | 'floor'>>) => void;
   onRemoveRecord: (id: string) => void;
   recordPhotos: RecordPhotoHandlers;
+  /** 項目の写真(不備などの写真)を設備等の記録へ移す(記録のある項目のみ) */
+  itemPhotoMove?: { targets: MoveTarget[]; move: (photoId: string, toKey: string) => void };
   onField: (fieldKey: string, v: ItemFieldValue) => void;
   onAddPhotos: (files: File[]) => void;
   onRemovePhoto: (id: string) => void;
@@ -472,11 +495,16 @@ function FieldItem(props: {
           onAdd={props.onAddPhotos}
           onRemove={props.onRemovePhoto}
           onCaption={props.onPhotoCaption}
+          moveTargets={props.itemPhotoMove?.targets}
+          onMove={props.itemPhotoMove?.move}
         />
       </div>
     </article>
   );
 }
+
+/** 写真の移し先のキーで、項目の写真(不備などの写真)を表す記録ID */
+const ITEM_PHOTOS = 'item';
 
 /** 設備等の記録(届出ごと)の写真の操作 */
 interface RecordPhotoHandlers {

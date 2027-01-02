@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getChecklistItem } from '../data/checklistItems';
 import { makeBuilding } from '../test/fixtures';
-import { addEquipmentRecord, addFloorDefect, addPhotoToOpening, createCase, moveEquipmentPhoto, entryKey, judgeFromField, removeFloorDefect, setOpeningRecord, updateEntry } from './inspectionCase';
+import { addEquipmentRecord, addFloorDefect, addPhotoToOpening, createCase, moveEntryPhotoToRecord, moveEquipmentPhoto, moveRecordPhotoToEntry, entryKey, judgeFromField, removeFloorDefect, setOpeningRecord, updateEntry } from './inspectionCase';
 import { defectLine, entryNoteLines, guidanceLines, isPreCheck, isWholeBuilding } from './phases';
 import type { OpeningFloorRecord } from '../types/inspection';
 
@@ -99,5 +99,21 @@ describe('設備等の記録の写真', () => {
     expect(c.entries[k1].equipmentRecords![0].photoIds).toEqual([]);
     expect(c.entries[k2].equipmentRecords![0].photoIds).toEqual(['p1']);
     expect(c.entries[k2].equipmentRecords![0].photoCaptions).toEqual({ p1: 'キュービクル' });
+  });
+
+  it('記録の写真と項目の写真(不備など)を入れ替える。項目の写真には階の名前を付ける', () => {
+    const b = makeBuilding();
+    let c = createCase({ name: 'x', address: '' } as never, [b], { inspectionDate: '2026-12-03', inspectors: [], office: { department: '', phone: '' } });
+    const k = entryKey(b.id, 'FU-005');
+    c = addEquipmentRecord(c, k, { floor: '2', place: '電気室', date: '', number: '', photoIds: ['p1'], photoCaptions: { p1: '盤' } });
+    const rec = c.entries[k].equipmentRecords![0].id;
+    c = moveRecordPhotoToEntry(c, k, rec, 'p1', '2階');
+    expect(c.entries[k].equipmentRecords![0].photoIds).toEqual([]);
+    expect(c.entries[k].photoIds).toEqual(['p1']);
+    expect(c.entries[k].photoCaptions).toEqual({ p1: '2階 盤' });
+    c = moveEntryPhotoToRecord(c, k, 'p1', { key: k, recordId: rec });
+    expect(c.entries[k].photoIds).toEqual([]);
+    expect(c.entries[k].equipmentRecords![0].photoIds).toEqual(['p1']);
+    expect(c.entries[k].equipmentRecords![0].photoCaptions).toEqual({ p1: '2階 盤' });
   });
 });
