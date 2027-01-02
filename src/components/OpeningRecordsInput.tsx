@@ -243,6 +243,17 @@ export function RecordCard(props: {
   const setOpening = (o: OpeningForm) => onChange({ ...r, openings: r.openings.map((x) => (x.id === o.id ? o : x)) });
   return (
     <div className="tenant-card opening-card">
+      {/* 全景写真は階・床面積の上に(利用者の指示:2027年1月2日) */}
+      <FormPhotoField
+        label="全景写真"
+        title={`${name} 全景`}
+        photoKey={openingPhotoKey(target.buildingId, r.id)}
+        value={r}
+        target={target}
+        update={(fn) => mapRecord(r.id, fn)}
+        onChange={onChange}
+        fieldKey={photoFieldKey(r.id)}
+      />
       <div className="opening-card-head">
         <div className={err('floor') ? 'has-error' : ''}>
           <label className="sub-label" htmlFor={`${id}-floor`}>
@@ -300,16 +311,6 @@ export function RecordCard(props: {
           ),
       )}
 
-      <FormPhotoField
-        label="全景写真"
-        title={`${name} 全景`}
-        photoKey={openingPhotoKey(target.buildingId, r.id)}
-        value={r}
-        target={target}
-        update={(fn) => mapRecord(r.id, fn)}
-        onChange={onChange}
-        fieldKey={photoFieldKey(r.id)}
-      />
 
       {r.openings.map((o, i) => (
         <OpeningRow
