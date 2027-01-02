@@ -3,6 +3,7 @@ import { ExportSheet } from '../components/ExportSheet';
 import { InstructionSheet } from '../components/InstructionSheet';
 import { PhotoStrip } from '../components/PhotoStrip';
 import { ReferenceSheet } from '../components/ReferenceSheet';
+import { CaseTabs } from '../components/CaseTabs';
 import { Header, HeaderLink } from '../components/Header';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
 import { instructionFor } from '../data/instructions';
@@ -26,6 +27,7 @@ import {
   caseProgress,
   checklistOf,
   entryKey,
+  judgeFromField,
   newId,
   removeEntryPhoto,
   setPhotoCaption,
@@ -34,6 +36,7 @@ import {
   updateEntry,
   updateEntryField,
 } from '../logic/inspectionCase';
+import { defectLine, defectsOf, isPreCheck, suggestedResult } from '../logic/phases';
 import { processImage } from '../photos/processImage';
 import { paths } from '../router';
 import { deletePhoto, getCase, saveCase, savePhoto } from '../storage/caseStore';
@@ -66,7 +69,11 @@ const SEVERITY_LABELS: Record<Severity, string> = { high: '重要', medium: '中
 type Filter = 'all' | 'pending' | 'nonCompliant';
 type SaveState = 'saved' | 'saving' | 'error';
 
-export function CheckScreen({ caseId }: { caseId: string }) {
+/**
+ * 事前チェック(mode="pre":届出など書類で確認する項目)と適否判定(mode="judge":現場の記録を見て判定する項目)。
+ * 試験版:2027年1月2日、利用者の指示で画面を分けた
+ */
+export function CheckScreen({ caseId, mode }: { caseId: string; mode: 'pre' | 'judge' }) {
   const [data, setData] = useState<InspectionCase | null | undefined>(undefined);
   const [filter, setFilter] = useState<Filter>('all');
   /** 表示中の棟(複数棟の場合) */
@@ -171,8 +178,11 @@ export function CheckScreen({ caseId }: { caseId: string }) {
 
   const itemIds = data && building ? checklistOf(data, building.id) : NO_PHOTOS;
   const items = useMemo(
-    () => itemIds.map((id) => getChecklistItem(id)).filter((i): i is ChecklistItem => i !== undefined),
-    [itemIds],
+    () =>
+      itemIds
+        .map((id) => getChecklistItem(id))
+        .filter((i): i is ChecklistItem => i !== undefined && isPreCheck(i) === (mode === 'pre')),
+    [itemIds, mode],
   );
 
   if (data === undefined) return null;
@@ -215,8 +225,8 @@ export function CheckScreen({ caseId }: { caseId: string }) {
       <Header
         title={data.site.name}
         left={<HeaderLink href={paths.list()}>‹ 一覧</HeaderLink>}
-        right={!readOnly && <HeaderLink href={paths.edit(data.id)}>編集</HeaderLink>}
       >
+        <CaseTabs caseId={data.id} active={mode} />
         <div className="check-subheader">
           <div className="progress light" aria-label={`進捗 ${pct}%`}>
             <div className="progress-bar" style={{ width: `${pct}%` }} />
@@ -322,6 +332,23 @@ export function CheckScreen({ caseId }: { caseId: string }) {
           </nav>
         </div>
 
+        {mode === 'judge' && !readOnly && bProgress.total > bProgress.done && (
+          <div className="judge-bulk">
+            <p>
+              未判定の項目を、現場チェックの記録で判定できます(不備あり=否、不備なし=適)。判定済みの項目は変えません。
+            </p>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => {
+                if (confirm(`${multi ? buildingName(building, bIndex) + 'の' : ''}未判定 ${bProgress.total - bProgress.done} 件を、現場の記録で判定しますか?`))
+                  commit((c) => judgeFromField(c, items.map((i) => keyOf(i.id))));
+              }}
+            >
+              未判定を現場の記録で判定
+            </button>
+          </div>
+        )}
         {groups.length === 0 && <p className="muted center">該当する項目はありません。</p>}
 
         {groups.map((g) => (
@@ -331,6 +358,7 @@ export function CheckScreen({ caseId }: { caseId: string }) {
               <CheckItemCard
                 key={keyOf(item.id)}
                 entryKey={keyOf(item.id)}
+                mode={mode}
                 item={item}
                 entry={data.entries[keyOf(item.id)]}
                 floors={floors}
@@ -397,6 +425,7 @@ export function CheckScreen({ caseId }: { caseId: string }) {
 interface CardProps {
   /** 結果のキー(棟ID:項目ID) */
   entryKey: string;
+  mode: 'pre' | 'judge';
   item: ChecklistItem;
   entry: CheckEntry | undefined;
   floors: FloorKey[];
@@ -418,6 +447,7 @@ interface CardProps {
 /** 1項目ぶんのカード。判定ボタンは再タップで未判定に戻せる。 */
 const CheckItemCard = memo(function CheckItemCard({
   entryKey: key,
+  mode,
   item,
   entry,
   floors,
@@ -450,6 +480,7 @@ const CheckItemCard = memo(function CheckItemCard({
         </p>
       )}
       <p className="check-point">{item.checkPoint}</p>
+      {mode === 'judge' && <FieldRecord entry={entry} />}
       <details className="check-legal">
         <summary>根拠法令{item.note ? '・補足' : ''}</summary>
         <ul className="legal">
@@ -506,7 +537,9 @@ const CheckItemCard = memo(function CheckItemCard({
         ariaLabel={`${item.title}のメモ`}
         placeholder={
           result === 'nonCompliant'
-            ? '指摘箇所(1行に1か所。改行で分ける)\n例:地下1階 電気室(標識破損)\n※指導事項に棟名とともに記載'
+            ? mode === 'judge'
+              ? '指摘箇所の追加(1行に1か所。現場の記録の不備は自動で指導事項に記載)'
+              : '指摘箇所(1行に1か所。改行で分ける)\n例:地下1階 電気室(標識破損)\n※指導事項に棟名とともに記載'
             : 'メモ'
         }
         onChange={(v) => onMemo(key, v)}
@@ -540,8 +573,29 @@ const CheckItemCard = memo(function CheckItemCard({
   );
 });
 
+/** 適否判定:現場チェックで入力した不備(無ければ「不備の記録なし」)と判定の候補 */
+function FieldRecord({ entry }: { entry: CheckEntry | undefined }) {
+  const defects = defectsOf(entry);
+  const suggested = suggestedResult(entry);
+  return (
+    <div className={`field-record${defects.length ? ' has-defects' : ''}`}>
+      <span className="field-record-label">
+        現場の記録:{defects.length ? `不備 ${defects.length} 件` : '不備の記録なし'}
+        {!entry?.result && <small>(候補:{suggested === 'nonCompliant' ? '否' : '適'})</small>}
+      </span>
+      {defects.length > 0 && (
+        <ul>
+          {defects.map((d) => (
+            <li key={d.id}>{defectLine(d)}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** 項目ごとの追加入力欄(テキスト/階ごとの数値) */
-function ItemField(props: {
+export function ItemField(props: {
   def: ItemFieldDef;
   value: ItemFieldValue | undefined;
   /** 加算ボタンを押した回数(perFloorNumber の increments 用) */

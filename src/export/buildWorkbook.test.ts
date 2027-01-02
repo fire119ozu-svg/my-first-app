@@ -2,7 +2,9 @@ import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import {
   addEntryPhoto,
+  addEquipmentRecord,
   allEntryKeys,
+  allPhotoIds,
   createCase,
   entryKey,
   setPhotoCaption,
@@ -41,7 +43,7 @@ function sampleCase(): InspectionCase {
 }
 
 async function roundTrip(c: InspectionCase, photos?: ExportPhoto[]) {
-  const wb = buildWorkbook(ExcelJS, c, { exportedAt: new Date('2026-11-27T10:00:00+09:00'), photos });
+  const wb = buildWorkbook(ExcelJS, c, { exportedAt: new Date('2026-11-27T10:00:00+09:00'), photos, recordSheets: true });
   const buf = await wb.xlsx.writeBuffer();
   const read = new ExcelJS.Workbook();
   await read.xlsx.load(buf);
@@ -65,6 +67,12 @@ function findRow(ws: ExcelJS.Worksheet, pred: (v: unknown[]) => boolean): unknow
 }
 
 describe('buildWorkbook', () => {
+  it('既定では、チェックリスト・指摘事項・階別記録・対象物情報のシートを作らない(利用者の指示)', () => {
+    const wb = buildWorkbook(ExcelJS, sampleCase());
+    for (const name of ['チェックリスト', '指摘事項', '階別記録', '対象物情報']) expect(wb.getWorksheet(name)).toBeUndefined();
+    expect(wb.getWorksheet('台帳裏')).toBeDefined();
+  });
+
   it('creates the expected sheets', async () => {
     const wb = await roundTrip(sampleCase());
     expect(wb.worksheets.map((w) => w.name)).toEqual(['査察結果通知書', '査察結果通知書(決裁用)', '指導事項', '改善計画・結果報告書', '台帳表（防火）', '台帳裏', '棟別 表', '新検査項目・法令(表)', '新検査項目・法令(裏)', '新検査項目・条例(表)', '新検査項目・条例（裏）', 'テナント台帳', 'チェックリスト', '指摘事項', '階別記録', '対象物情報']);
@@ -147,6 +155,18 @@ const JPEG = Buffer.from(
 describe('buildWorkbook with photos', () => {
   const photo = (id: string, itemId: string, w = 1600, h = 1200): ExportPhoto => ({
     id, itemId, data: JPEG, width: w, height: h, createdAt: '2026-11-27T01:23:00Z',
+  });
+
+  it('設備等の記録(届出ごと)の写真は、記録ごとに見出しを分ける', async () => {
+    let c = sampleCase();
+    c = addEquipmentRecord(c, K('FU-001'), { floor: '1', place: '厨房', date: '2026-12-03', number: '12', photoIds: ['r1'], photoCaptions: { r1: 'コンロ' } });
+    c = addEquipmentRecord(c, K('FU-001'), { floor: '1', place: '休憩室', date: '', number: '', photoIds: ['r2'], photoCaptions: {} });
+    expect(allPhotoIds(c)).toEqual(expect.arrayContaining(['r1', 'r2']));
+    const wb = await roundTrip(c, [photo('r1', K('FU-001')), photo('r2', K('FU-001'))]);
+    const all = texts(wb.getWorksheet('写真')!);
+    expect(all.some((t) => t.includes('厨房設備 1階 厨房'))).toBe(true);
+    expect(all).toContain('届出 令和8年12月3日 第12号');
+    expect(all.some((t) => t.includes('厨房設備 1階 休憩室'))).toBe(true);
   });
 
   it('写真シートは1ページに3組入れ、見出しと最初の写真が別のページに分かれないよう改ページする', async () => {

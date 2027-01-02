@@ -10,8 +10,11 @@ import type {
   CaseStatus,
   CheckEntry,
   CheckResult,
+  EquipmentRecord,
+  FloorDefect,
   InspectionCase,
   Inspector,
+  OpeningFloorRecord,
   ItemFieldValue,
   OfficeInfo,
   SiteInfo,
@@ -141,7 +144,9 @@ function hasInput(e: CheckEntry | undefined): boolean {
       e.memo.trim() !== '' ||
       hasFieldInput(e.fields) ||
       (e.photoIds?.length ?? 0) > 0 ||
-      (e.instructions?.length ?? 0) > 0)
+      (e.instructions?.length ?? 0) > 0 ||
+      (e.floorDefects?.length ?? 0) > 0 ||
+      (e.equipmentRecords?.length ?? 0) > 0)
   );
 }
 
@@ -210,7 +215,7 @@ function splitKey(key: string): { buildingId: string; itemId: string } {
 export function updateEntry(
   c: InspectionCase,
   key: string,
-  patch: Partial<Pick<CheckEntry, 'result' | 'memo' | 'fields' | 'photoIds' | 'photoCaptions' | 'instructions'>>,
+  patch: Partial<Pick<CheckEntry, 'result' | 'memo' | 'fields' | 'photoIds' | 'photoCaptions' | 'instructions' | 'floorDefects' | 'equipmentRecords'>>,
   now = new Date(),
 ): InspectionCase {
   const ts = now.toISOString();
@@ -267,7 +272,10 @@ export function setPhotoCaption(
 export function allPhotoIds(c: InspectionCase): string[] {
   return c.buildings.flatMap((b) => [
     ...buildingInfoPhotoIds(b),
-    ...checklistOf(c, b.id).flatMap((id) => c.entries[entryKey(b.id, id)]?.photoIds ?? []),
+    ...checklistOf(c, b.id).flatMap((id) => {
+      const e = c.entries[entryKey(b.id, id)];
+      return [...(e?.photoIds ?? []), ...(e?.equipmentRecords ?? []).flatMap((r) => r.photoIds ?? [])];
+    }),
   ]);
 }
 
@@ -305,3 +313,224 @@ export const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
   inspecting: '検査中',
   completed: '完了',
 };
+
+/** 現場チェック:不備を1件追加する(試験版) */
+export function addFloorDefect(
+  c: InspectionCase,
+  key: string,
+  defect: Omit<FloorDefect, 'id'>,
+  now = new Date(),
+): InspectionCase {
+  const list = c.entries[key]?.floorDefects ?? [];
+  return updateEntry(c, key, { floorDefects: [...list, { id: newId(), ...defect }] }, now);
+}
+
+/** 現場チェック:不備を直す(種類・メモ) */
+export function updateFloorDefect(
+  c: InspectionCase,
+  key: string,
+  id: string,
+  patch: Partial<Pick<FloorDefect, 'place' | 'kind' | 'memo'>>,
+  now = new Date(),
+): InspectionCase {
+  const list = (c.entries[key]?.floorDefects ?? []).map((d) => (d.id === id ? { ...d, ...patch } : d));
+  return updateEntry(c, key, { floorDefects: list }, now);
+}
+
+/** 現場チェック:不備を消す */
+export function removeFloorDefect(c: InspectionCase, key: string, id: string, now = new Date()): InspectionCase {
+  const list = (c.entries[key]?.floorDefects ?? []).filter((d) => d.id !== id);
+  return updateEntry(c, key, { floorDefects: list }, now);
+}
+
+/**
+ * 適否判定:未判定の項目を現場の記録で判定する(不備あり=否、なし=適)。判定済みの項目は変えない。
+ * 対象は itemKeys(結果のキー)に限る
+ */
+export function judgeFromField(c: InspectionCase, itemKeys: string[], now = new Date()): InspectionCase {
+  let next = c;
+  for (const key of itemKeys) {
+    const entry = next.entries[key];
+    if (entry?.result) continue;
+    next = updateEntry(next, key, { result: (entry?.floorDefects?.length ?? 0) > 0 ? 'nonCompliant' : 'compliant' }, now);
+  }
+  return next;
+}
+
+/** 現場チェック:設備等の記録を1件追加する(試験版) */
+export function addEquipmentRecord(c: InspectionCase, key: string, rec: Omit<EquipmentRecord, 'id'>, now = new Date()): InspectionCase {
+  const list = c.entries[key]?.equipmentRecords ?? [];
+  return updateEntry(c, key, { equipmentRecords: [...list, { id: newId(), ...rec }] }, now);
+}
+
+/** 現場チェック:設備等の記録を直す */
+export function updateEquipmentRecord(
+  c: InspectionCase,
+  key: string,
+  id: string,
+  patch: Partial<Omit<EquipmentRecord, 'id' | 'floor'>> | ((r: EquipmentRecord) => Partial<EquipmentRecord>),
+  now = new Date(),
+): InspectionCase {
+  const list = (c.entries[key]?.equipmentRecords ?? []).map((r) =>
+    r.id === id ? { ...r, ...(typeof patch === 'function' ? patch(r) : patch) } : r,
+  );
+  return updateEntry(c, key, { equipmentRecords: list }, now);
+}
+
+/** 現場チェック:設備等の記録を消す */
+export function removeEquipmentRecord(c: InspectionCase, key: string, id: string, now = new Date()): InspectionCase {
+  const list = (c.entries[key]?.equipmentRecords ?? []).filter((r) => r.id !== id);
+  return updateEntry(c, key, { equipmentRecords: list }, now);
+}
+
+/**
+ * 現場チェック:棟の有効開口部の記録を1階分差し替える(record が null なら消す)。
+ * 確定した無窓階の判定が新たに出たら「無窓階あり」を自動でオンにする(オフは対象物情報で手動)。
+ * 無窓階ありでチェック項目が変わるので、対象物情報の保存と同じく抽出し直す(入力済みの項目は消さない)
+ */
+export function setOpeningRecord(
+  c: InspectionCase,
+  buildingId: string,
+  floor: string,
+  record: OpeningFloorRecord | null,
+  becameWindowless: boolean,
+  now = new Date(),
+): InspectionCase {
+  const buildings = c.buildings.map((b) => {
+    if (b.id !== buildingId) return b;
+    const others = b.openingRecords.filter((r) => r.floor !== floor);
+    const openingRecords = (record ? [...others, record] : others).sort((x, y) => Number(x.floor) - Number(y.floor));
+    return { ...b, openingRecords, hasWindowlessFloor: b.hasWindowlessFloor || becameWindowless };
+  });
+  const meta = { inspectionDate: c.inspectionDate, inspectors: c.inspectors, office: c.office };
+  const next = updateCaseInfo(c, c.site, buildings, meta, now).case;
+  return { ...next, status: c.status === 'draft' ? 'inspecting' : c.status };
+}
+
+/**
+ * 有効開口部の写真を、同じ棟の別の階の記録(全景、又は開口部)へ移す(試験版:2027年1月2日、利用者の指示)。
+ * 移し先の階の記録に写真IDとコメントを足す。移し元から外すのは画面側(入力中の階の内容)で行う
+ */
+export function addPhotoToOpening(
+  c: InspectionCase,
+  buildingId: string,
+  floor: string,
+  openingId: string | undefined,
+  photoId: string,
+  caption: string,
+  now = new Date(),
+): InspectionCase {
+  const add = <T extends { photoIds: string[]; photoCaptions: Record<string, string> }>(x: T): T => ({
+    ...x,
+    photoIds: [...x.photoIds.filter((p) => p !== photoId), photoId],
+    photoCaptions: caption ? { ...x.photoCaptions, [photoId]: caption } : x.photoCaptions,
+  });
+  return {
+    ...c,
+    buildings: c.buildings.map((b) =>
+      b.id !== buildingId
+        ? b
+        : {
+            ...b,
+            openingRecords: b.openingRecords.map((r) =>
+              r.floor !== floor
+                ? r
+                : openingId
+                  ? { ...r, openings: r.openings.map((o) => (o.id === openingId ? add(o) : o)) }
+                  : add(r),
+            ),
+          },
+    ),
+    updatedAt: now.toISOString(),
+  };
+}
+
+/**
+ * 設備等の記録(届出ごと)の写真を、同じ棟のほかの記録(別の階・別の設備も可)へ移す。コメントも一緒に移す
+ * (撮る記録を間違えたとき用。試験版:2027年1月2日、利用者の指示)
+ */
+export function moveEquipmentPhoto(
+  c: InspectionCase,
+  from: { key: string; recordId: string },
+  to: { key: string; recordId: string },
+  photoId: string,
+  now = new Date(),
+): InspectionCase {
+  const src = c.entries[from.key]?.equipmentRecords?.find((r) => r.id === from.recordId);
+  if (!src?.photoIds?.includes(photoId)) return c;
+  if (!c.entries[to.key]?.equipmentRecords?.some((r) => r.id === to.recordId)) return c;
+  const caption = src.photoCaptions?.[photoId] ?? '';
+  let next = updateEquipmentRecord(
+    c,
+    from.key,
+    from.recordId,
+    (r) => {
+      const { [photoId]: _c, ...photoCaptions } = r.photoCaptions ?? {};
+      void _c;
+      return { photoIds: (r.photoIds ?? []).filter((p) => p !== photoId), photoCaptions };
+    },
+    now,
+  );
+  next = updateEquipmentRecord(
+    next,
+    to.key,
+    to.recordId,
+    (r) => ({
+      photoIds: [...(r.photoIds ?? []), photoId],
+      photoCaptions: caption ? { ...r.photoCaptions, [photoId]: caption } : (r.photoCaptions ?? {}),
+    }),
+    now,
+  );
+  return next;
+}
+
+/**
+ * 設備等の記録(届出ごと)の写真を、その項目の写真(不備などの写真)へ移す。
+ * 項目の写真は、コメントが階の名前で始まるものをその階の写真として表示するので、階の名前で始まらなければ頭に付ける
+ */
+export function moveRecordPhotoToEntry(c: InspectionCase, key: string, recordId: string, photoId: string, floorName: string, now = new Date()): InspectionCase {
+  const rec = c.entries[key]?.equipmentRecords?.find((r) => r.id === recordId);
+  if (!rec?.photoIds?.includes(photoId)) return c;
+  const old = (rec.photoCaptions?.[photoId] ?? '').trim();
+  const caption = old.startsWith(floorName) ? old : [floorName, old].filter(Boolean).join(' ');
+  let next = updateEquipmentRecord(
+    c,
+    key,
+    recordId,
+    (r) => {
+      const { [photoId]: _c, ...photoCaptions } = r.photoCaptions ?? {};
+      void _c;
+      return { photoIds: (r.photoIds ?? []).filter((p) => p !== photoId), photoCaptions };
+    },
+    now,
+  );
+  next = addEntryPhoto(next, key, photoId, now);
+  return setPhotoCaption(next, key, photoId, caption, now);
+}
+
+/** 項目の写真(不備などの写真)を、設備等の記録(届出ごと。同じ棟のほかの設備も可)へ移す。コメントも一緒に移す */
+export function moveEntryPhotoToRecord(
+  c: InspectionCase,
+  fromKey: string,
+  photoId: string,
+  to: { key: string; recordId: string },
+  now = new Date(),
+): InspectionCase {
+  const entry = c.entries[fromKey];
+  if (!entry?.photoIds?.includes(photoId)) return c;
+  if (!c.entries[to.key]?.equipmentRecords?.some((r) => r.id === to.recordId)) return c;
+  const caption = entry.photoCaptions?.[photoId] ?? '';
+  const { [photoId]: _c, ...photoCaptions } = entry.photoCaptions ?? {};
+  void _c;
+  const next = updateEntry(c, fromKey, { photoIds: entry.photoIds.filter((p) => p !== photoId), photoCaptions }, now);
+  return updateEquipmentRecord(
+    next,
+    to.key,
+    to.recordId,
+    (r) => ({
+      photoIds: [...(r.photoIds ?? []), photoId],
+      photoCaptions: caption ? { ...r.photoCaptions, [photoId]: caption } : (r.photoCaptions ?? {}),
+    }),
+    now,
+  );
+}

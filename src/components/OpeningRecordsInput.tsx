@@ -26,13 +26,20 @@ import { openingPhotoKey } from '../logic/inspectionCase';
 import { parseNumber } from '../logic/number';
 import type { FloorKey, OpeningDirection, OpeningKind } from '../types/inspection';
 import { withCaption, withoutPhoto, type FormPhotoHandlers } from './formPhotos';
-import { PhotoStrip } from './PhotoStrip';
+import { PhotoStrip, type MoveTarget } from './PhotoStrip';
 
 /** 写真の追加先(棟・記録・開口部)と操作 */
-interface PhotoTarget {
+export interface PhotoTarget {
   buildingId: string;
   photos: FormPhotoHandlers;
+  /**
+   * 写真を別の欄へ移す(現場チェック。試験版)。欄のキーは「記録ID|開口部ID」(全景は開口部IDが空)
+   */
+  move?: { targets: MoveTarget[]; onMove: (photoId: string, fromKey: string, toKey: string) => void };
 }
+
+/** 写真の欄のキー(移し先の指定に使う) */
+export const photoFieldKey = (recordId: string, openingId = '') => `${recordId}|${openingId}`;
 
 type Update<T> = (x: T) => T;
 const mapRecord =
@@ -53,8 +60,11 @@ function FormPhotoField<T extends { photoIds: string[]; photoCaptions: Record<st
   target: PhotoTarget;
   update: (fn: Update<T>) => Update<BuildingFormState>;
   onChange: (v: T) => void;
+  /** この欄のキー(photoFieldKey) */
+  fieldKey: string;
 }) {
-  const { label, title, photoKey, value, target, update, onChange } = props;
+  const { label, title, photoKey, value, target, update, onChange, fieldKey } = props;
+  const move = target.move;
   return (
     <div className="opening-photos">
       <span className="sub-label">{label}</span>
@@ -67,6 +77,8 @@ function FormPhotoField<T extends { photoIds: string[]; photoCaptions: Record<st
         onAdd={(files) => target.photos.add(photoKey, files, (b, id) => update((x) => ({ ...x, photoIds: [...x.photoIds, id] }))(b))}
         onRemove={(id) => target.photos.remove([id], update((x) => withoutPhoto(x, id)))}
         onCaption={(id, caption) => onChange(withCaption(value, id, caption))}
+        moveTargets={move?.targets.filter((t) => t.key !== fieldKey)}
+        onMove={move && ((id, to) => move.onMove(id, fieldKey, to))}
       />
     </div>
   );
@@ -200,12 +212,13 @@ function OpeningRow(props: {
         target={target}
         update={(fn) => mapOpening(recordId, o.id, fn)}
         onChange={onChange}
+        fieldKey={photoFieldKey(recordId, o.id)}
       />
     </div>
   );
 }
 
-function RecordCard(props: {
+export function RecordCard(props: {
   record: OpeningRecordForm;
   target: PhotoTarget;
   /** 規模で入力した各階の床面積(階を選んだときの初期値) */
@@ -295,6 +308,7 @@ function RecordCard(props: {
         target={target}
         update={(fn) => mapRecord(r.id, fn)}
         onChange={onChange}
+        fieldKey={photoFieldKey(r.id)}
       />
 
       {r.openings.map((o, i) => (
@@ -417,6 +431,34 @@ export function OpeningRecordsInput(props: {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * 対象物情報:有効開口部の判定の表示だけ(入力は現場チェックの階の画面で行う。試験版:2027年1月2日、利用者の指示)
+ */
+export function OpeningSummary({ records, floors }: { records: OpeningRecordForm[]; floors: FloorKey[] }) {
+  return (
+    <div className="opening-summary">
+      <span className="sub-label">有効開口部(無窓階の判定)</span>
+      {floors.length === 0 ? (
+        <p className="muted">地上階数を入力すると表示します。</p>
+      ) : (
+        <ul>
+          {floors.map((f) => {
+            const r = records.find((x) => x.floor === f);
+            const j = r ? judgeRecordForm(r) : null;
+            const text = !j || !j.result ? '未記録' : (j.result === 'windowless' ? '無窓階' : '普通階') + (j.unmeasured ? '(暫定)' : '');
+            return (
+              <li key={f} className={j?.result ? j.result : 'none'}>
+                {floorLabel(f)}:{text}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="muted small">入力・修正は「現場チェック」でその階を選んで行います。</p>
     </div>
   );
 }

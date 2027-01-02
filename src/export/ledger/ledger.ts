@@ -3,15 +3,16 @@
  * 利用者から受け取った台帳の Excel の枠に、案件の情報を書き込む。
  * 防災管理が必要な棟がある場合は「台帳表（防災）」、それ以外は「台帳表（防火）」を使う(利用者の指示)。
  *
- * アプリに入力欄の無い項目(敷地番号・所有者・用途地域・届出年月日など)は空欄のまま出力し、査察員が記入する。
+ * アプリに入力欄の無い項目(所有者など)は空欄のまま出力し、査察員が記入する。
  */
 import type ExcelJS from 'exceljs';
 import { getChecklistItem } from '../../data/checklistItems';
 import { getUsageInfo } from '../../data/usageCategories';
-import { floorKeys } from '../../logic/floors';
+import { floorKeys, floorLabel } from '../../logic/floors';
 import { floorEquipmentMark } from '../../logic/floorRequirements';
 import { buildingName, checklistOf, entryKey } from '../../logic/inspectionCase';
 import { judgeRecord } from '../../logic/openings';
+import { RECORD_ITEMS, recordName, recordsOf } from '../../logic/phases';
 import type {
   BuildingInfo,
   FacilityType,
@@ -25,6 +26,7 @@ import type {
 import { isCompliant } from '../../types/inspection';
 import { formatPhone, spacedName, toWareki } from '../officialFormat';
 import { circleText } from '../shapes';
+import { FIRE_ZONES } from '../../data/siteCodes';
 import { addLayoutSheet, put, putFit } from './layout';
 
 type Worksheet = ExcelJS.Worksheet;
@@ -144,6 +146,16 @@ function addFront(wb: ExcelJS.Workbook, c: InspectionCase) {
     };
   }
   const s = c.site;
+  // 敷地番号・用途地域・防火地域(対象物情報で入力。試験版:2027年1月2日、利用者の指示)
+  const no = s.siteNumber;
+  if (no) {
+    ([['Z1', no.office], ['AD1', no.usage], ['AH1', no.district], ['AK1', no.number]] as const).forEach(([addr, v]) => {
+      if (v) ws.getCell(addr).value = v;
+    });
+  }
+  if (s.zoning) putFit(ws, 'E11', s.zoning, { shrink: true, horizontal: 'center' });
+  const zone = FIRE_ZONES.find(([v]) => v === s.fireZone)?.[1];
+  if (zone) circleText(ws, 11, 18, 12, 26, zone);
   putFit(ws, 'F3', s.name, { wrap: true });
   putFit(ws, 'Y3', s.address, { wrap: true });
   // 敷地面積(「敷地面積」の見出しと「㎡」の間の欄)
@@ -228,36 +240,82 @@ const FIRE_EQUIPMENT_NAMES: [FacilityType, string][] = [
   ['storageBattery', '蓄電池設備'],
 ];
 
+/** 台帳裏の各種届出事項の1行:区分・届出年月日・番号・場所等必要事項 */
+export type BackRow = [kind: string, date: string, number: string, where: string];
+
+/** 届出年月日を和暦で(例:2026-12-03 → R8.12.3。立入検査表の検査年月日と同じ書き方) */
+function warekiShort(iso: string): string {
+  const p = warekiParts(iso);
+  return p ? `${p[0]}.${p[1]}.${p[2]}` : '';
+}
+
 /**
- * 台帳裏の各種届出事項(利用者の記入例:2026年12月3日)。条例の届出のうち届出済みのもの:
+ * 台帳裏の各種届出事項(利用者の記入例:2026年12月3日)。条例の届出:
  * 使用開始届、火を使用する設備等の設置届は設備ごと(区分に設備名)、少量危険物・指定可燃物の貯蔵取扱届。
  * 防火管理者選任届・消防計画は台帳表の防火管理の欄に書く様式なので、ここには書かない。
- * 届出年月日・番号・場所はアプリに無いので空欄(棟が複数のときは場所等の欄に棟名)
+ * 現場チェックで記録した設備等(試験版:2027年1月2日、利用者の指示)は1件1行で、届出年月日(和暦)・番号・
+ * 場所(階・場所、少量危険物・指定可燃物は数量も)を書く。記録の無い設備は、対象物情報で届出済みなら区分だけを書く
+ * (棟が複数のときは場所等の欄の頭に棟名)
  */
-export function backNotificationRows(c: InspectionCase): [string, string][] {
+export function backNotificationRows(c: InspectionCase): BackRow[] {
   const multi = c.buildings.length > 1;
   return c.buildings.flatMap((b, i) => {
-    const where = multi ? buildingName(b, i) : '';
+    const bName = multi ? buildingName(b, i) : '';
     const done = (n: NotificationType) => b.notifications[n] === 'submitted';
-    const rows: string[] = [];
-    if (done('useStartNotice')) rows.push('防火対象物使用開始届');
-    if (done('fireEquipmentNotice')) {
-      const names = FIRE_EQUIPMENT_NAMES.filter(([f]) => b.facilities.includes(f)).map(([, name]) => name);
-      rows.push(...(names.length ? names : ['火を使用する設備等の設置届']));
+    const rows: BackRow[] = [];
+    const nameOnly = (kind: string) => rows.push([kind, '', '', bName]);
+    const recorded = (itemId: string) =>
+      recordsOf(c.entries[entryKey(b.id, itemId)]).map((r): BackRow => [
+        recordName(itemId, r),
+        warekiShort(r.date),
+        r.number.trim(),
+        [bName, r.floor ? floorLabel(r.floor) : '', r.place.trim(), (r.quantity ?? '').trim()].filter(Boolean).join(' '),
+      ]);
+    if (done('useStartNotice')) nameOnly('防火対象物使用開始届');
+    // 火を使用する設備等:記録があればその行、無ければ届出済みのときに設備名だけ
+    const fireItems = Object.keys(RECORD_ITEMS).filter((id) => id.startsWith('FU-'));
+    const fireRecorded = new Set<string>();
+    for (const id of fireItems) {
+      const list = recorded(id);
+      if (list.length) fireRecorded.add(id);
+      rows.push(...list);
     }
-    if (done('smallHazmatNotice')) rows.push('少量危険物貯蔵取扱届');
-    if (done('designatedCombustiblesNotice')) rows.push('指定可燃物貯蔵取扱届');
-    return rows.map((r): [string, string] => [r, where]);
+    if (done('fireEquipmentNotice')) {
+      const names = FIRE_EQUIPMENT_NAMES.filter(([f]) => b.facilities.includes(f) && !fireRecorded.has(itemOfFacility(f))).map(
+        ([, name]) => name,
+      );
+      if (names.length) names.forEach(nameOnly);
+      else if (fireRecorded.size === 0) nameOnly('火を使用する設備等の設置届');
+    }
+    for (const [id, notice] of [
+      ['HZ-001', 'smallHazmatNotice'],
+      ['HZ-002', 'designatedCombustiblesNotice'],
+    ] as const) {
+      const list = recorded(id);
+      if (list.length) rows.push(...list);
+      else if (done(notice)) nameOnly(RECORD_ITEMS[id].name);
+    }
+    return rows;
   });
+}
+
+/** 設備の種類 → 現場チェックの項目(変電設備・発電設備は FU-005) */
+function itemOfFacility(f: FacilityType): string {
+  if (f === 'substation' || f === 'generator') return 'FU-005';
+  return Object.entries(RECORD_ITEMS).find(([, v]) => v.facility === f)?.[0] ?? '';
 }
 
 function addBack(wb: ExcelJS.Workbook, c: InspectionCase) {
   const ws = addLayoutSheet(wb, 'ura', sheetName(wb, '台帳裏'));
   backNotificationRows(c)
     .slice(0, 13)
-    .forEach(([text, where], i) => {
-      putFit(ws, `B${2 + i}`, text, { shrink: true, horizontal: 'center' });
-      putFit(ws, `R${2 + i}`, where, { shrink: true });
+    .forEach(([kind, date, number, where], i) => {
+      const r = 2 + i;
+      putFit(ws, `B${r}`, kind, { shrink: true, horizontal: 'center' });
+      if (date) putFit(ws, `I${r}`, date, { horizontal: 'center' });
+      // 番号は「第」と「号」の間(P列)
+      if (number) putFit(ws, `P${r}`, number, { horizontal: 'center', shrink: true });
+      putFit(ws, `R${r}`, where, { shrink: true });
     });
 }
 

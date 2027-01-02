@@ -6,6 +6,7 @@ import { InspectorsInput } from '../components/InspectorsInput';
 import {
   emptyBuildingForm,
   emptySiteForm,
+  emptySiteNumber,
   toBuildingForm,
   toSiteForm,
   validateBuildingForm,
@@ -31,6 +32,9 @@ import { loadInspectors, loadOffice, storeInspectors, storeOffice } from '../sto
 import { splitLegacyBuilding, type LegacyBuilding } from '../storage/migrate';
 import type { InspectionCase, Inspector, OfficeInfo } from '../types/inspection';
 import { storageKey } from '../channel';
+import { CaseTabs } from '../components/CaseTabs';
+import { SiteNumberInput } from '../components/SiteNumberInput';
+import { FIRE_ZONES, usageCodeFor, ZONINGS } from '../data/siteCodes';
 
 interface MetaForm {
   inspectionDate: string;
@@ -95,6 +99,9 @@ function fromLegacyDraft(raw: string): Draft {
     phone: '',
     emergencyPhone: '',
     emergencyName: '',
+    siteNumber: emptySiteNumber(),
+    zoning: '',
+    fireZone: '',
     representative: f.representative ?? (f.ownerName ? { title: '', name: f.ownerName } : { title: '', name: '' }),
     witness: f.witness ?? (d.meta?.witness ? { title: '', name: d.meta.witness } : { title: '', name: '' }),
   };
@@ -254,6 +261,8 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
       const base = fromCase(c);
       setOriginal(JSON.stringify(base));
       const saved = loadEditDraft(c.id);
+      // 有効開口部は現場チェックで入力するので、下書きではなく案件の記録を使う(試験版)
+      if (saved) saved.draft = withCaseOpenings(saved.draft, base);
       if (saved && JSON.stringify(saved.draft) !== JSON.stringify(base)) {
         setDraft(saved.draft);
         setRemovedPhotos(saved.removedPhotos);
@@ -275,7 +284,8 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
 
   const validation = useMemo(() => {
     if (!draft) return null;
-    return { site: validateSiteForm(draft.site), buildings: draft.buildings.map(validateBuildingForm) };
+    const suggested = usageCodeFor(draft.buildings[0]?.usage);
+    return { site: validateSiteForm(draft.site, suggested), buildings: draft.buildings.map(validateBuildingForm) };
   }, [draft]);
   const itemCount = useMemo(
     () =>
@@ -383,7 +393,10 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
     setSaving(true);
     try {
       if (existing) {
-        const { case: next, removedPhotoIds } = updateCaseInfo(existing, site, buildings, meta);
+        // 有効開口部は現場チェックで入力・保存済み(この画面では変えない。試験版)
+        const latest = (await getCase(existing.id)) ?? existing;
+        const kept = buildings.map((b) => ({ ...b, openingRecords: latest.buildings.find((x) => x.id === b.id)?.openingRecords ?? [] }));
+        const { case: next, removedPhotoIds } = updateCaseInfo(latest, site, kept, meta);
         const before = existing.checklists.reduce((n, cl) => n + cl.itemIds.length, 0);
         const after = next.checklists.reduce((n, cl) => n + cl.itemIds.length, 0);
         if (before !== after && !confirm(`チェック項目が ${before} 件から ${after} 件に変わります。\n入力済みの結果は保持されます。保存しますか?`)) {
@@ -452,7 +465,10 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
             </button>
           )
         }
-      />
+      >
+        {/* 保存を押さずにほかの画面へ移っても、入力途中は案件ごとの下書きとして残る */}
+        {isEdit && caseId && <CaseTabs caseId={caseId} active="edit" />}
+      </Header>
       <main className="app-main">
         {isEdit && restored && (
           <div className="draft-notice" role="status">
@@ -509,6 +525,44 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
             error={siteErrors.siteArea}
             onChange={(v) => setSite({ siteArea: v })}
           />
+          <SiteNumberInput
+            value={draft.site.siteNumber}
+            suggestedUsage={usageCodeFor(draft.buildings[0]?.usage)}
+            onChange={(siteNumber) => setSite({ siteNumber })}
+          />
+          <Field label="用途地域" hint="台帳表の「用途地域」の欄に記載します">
+            {(id) => (
+              <select id={id} value={draft.site.zoning} onChange={(e) => setSite({ zoning: e.target.value })}>
+                <option value="">未選択</option>
+                {draft.site.zoning && !(ZONINGS as readonly string[]).includes(draft.site.zoning) && (
+                  <option value={draft.site.zoning}>{draft.site.zoning}</option>
+                )}
+                {ZONINGS.map((z) => (
+                  <option key={z} value={z}>
+                    {z}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <fieldset className="field">
+            <legend className="field-label">防火地域</legend>
+            <p className="field-hint">台帳表の「防火・準防火・その他」の選んだものを丸で囲みます(もう一度押すと未選択)</p>
+            <div className="defect-kinds choice-chips" role="radiogroup" aria-label="防火地域">
+              {FIRE_ZONES.map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={draft.site.fireZone === v}
+                  className={`kind-chip record${draft.site.fireZone === v ? ' on' : ''}`}
+                  onClick={() => setSite({ fireZone: draft.site.fireZone === v ? '' : v })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <PersonInput label="代表者(通知書の名宛人)" titlePlaceholder="例:代表取締役" value={draft.site.representative} onChange={(representative) => setSite({ representative })} highlightEmpty />
           <TextInput
             label="電話番号(相手方)"
@@ -614,4 +668,12 @@ export function CaseFormScreen({ caseId }: { caseId?: string }) {
       </footer>
     </>
   );
+}
+
+/** 下書きの有効開口部を案件の記録に置き換える(有効開口部は現場チェックで入力する。試験版) */
+function withCaseOpenings(d: Draft, base: Draft): Draft {
+  return {
+    ...d,
+    buildings: d.buildings.map((b) => ({ ...b, openingRecords: base.buildings.find((x) => x.id === b.id)?.openingRecords ?? [] })),
+  };
 }

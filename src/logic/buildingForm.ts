@@ -12,10 +12,12 @@
 import type {
   BuildingInfo,
   CapacityParts,
+  FireZone,
   FloorKey,
   PersonInfo,
   RenovationInfo,
   SiteInfo,
+  SiteNumber,
   Tenant,
   UsageCategory,
 } from '../types/inspection';
@@ -44,12 +46,38 @@ export interface SiteFormState {
   emergencyPhone: string;
   /** 緊急連絡先の氏名 */
   emergencyName: string;
+  /** 敷地番号(項が空のときは1棟目の用途から選んだ番号を使う) */
+  siteNumber: SiteNumber;
+  /** 用途地域(未選択は '') */
+  zoning: string;
+  /** 防火地域(未選択は '') */
+  fireZone: FireZone | '';
+}
+
+export const emptySiteNumber = (): SiteNumber => ({ office: '', usage: '', district: '', number: '' });
+
+/** 敷地番号の番号(3桁。数字だけなら足りない桁を0で埋める) */
+export function padSiteNumber(n: string): string {
+  const t = n.trim().replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0));
+  return /^\d{1,2}$/.test(t) ? t.padStart(3, '0') : t;
 }
 
 const emptyPerson = (): PersonInfo => ({ org: '', title: '', name: '' });
 
 export function emptySiteForm(): SiteFormState {
-  return { name: '', address: '', siteArea: '', representative: emptyPerson(), witness: emptyPerson(), phone: '', emergencyPhone: '', emergencyName: '' };
+  return {
+    name: '',
+    address: '',
+    siteArea: '',
+    representative: emptyPerson(),
+    witness: emptyPerson(),
+    phone: '',
+    emergencyPhone: '',
+    emergencyName: '',
+    siteNumber: emptySiteNumber(),
+    zoning: '',
+    fireZone: '',
+  };
 }
 
 export function toSiteForm(s: SiteInfo): SiteFormState {
@@ -62,6 +90,9 @@ export function toSiteForm(s: SiteInfo): SiteFormState {
     phone: s.phone ?? '',
     emergencyPhone: s.emergencyPhone ?? '',
     emergencyName: s.emergencyName ?? '',
+    siteNumber: { ...emptySiteNumber(), ...s.siteNumber },
+    zoning: s.zoning ?? '',
+    fireZone: s.fireZone ?? '',
   };
 }
 
@@ -75,7 +106,14 @@ export function normalizePerson(p: PersonInfo | undefined): PersonInfo | undefin
   return org ? { org, title, name } : { title, name };
 }
 
-export function validateSiteForm(form: SiteFormState): { site: SiteInfo | null; errors: { name?: string; siteArea?: string } } {
+/**
+ * 敷地の入力を検証して保存用に変換する。
+ * suggestedUsage:敷地番号の項が未選択のときに使う番号(1棟目の用途から選んだもの)
+ */
+export function validateSiteForm(
+  form: SiteFormState,
+  suggestedUsage = '',
+): { site: SiteInfo | null; errors: { name?: string; siteArea?: string } } {
   const errors: { name?: string; siteArea?: string } = {};
   if (!form.name.trim()) errors.name = '名称を入力してください';
   const areaText = (form.siteArea ?? '').trim();
@@ -92,9 +130,22 @@ export function validateSiteForm(form: SiteFormState): { site: SiteInfo | null; 
       ...((form.phone ?? '').trim() ? { phone: form.phone.trim() } : {}),
       ...((form.emergencyPhone ?? '').trim() ? { emergencyPhone: form.emergencyPhone.trim() } : {}),
       ...((form.emergencyName ?? '').trim() ? { emergencyName: form.emergencyName.trim() } : {}),
+      ...siteNumberOf(form.siteNumber, suggestedUsage),
+      ...(form.zoning ? { zoning: form.zoning } : {}),
+      ...(form.fireZone ? { fireZone: form.fireZone } : {}),
     },
     errors: {},
   };
+}
+
+function siteNumberOf(n: SiteNumber | undefined, suggestedUsage: string): { siteNumber?: SiteNumber } {
+  const v = {
+    office: (n?.office ?? '').trim(),
+    usage: (n?.usage ?? '').trim() || suggestedUsage,
+    district: (n?.district ?? '').trim(),
+    number: padSiteNumber(n?.number ?? ''),
+  };
+  return v.office || v.usage || v.district || v.number ? { siteNumber: v } : {};
 }
 
 // ---------------------------------------------------------------------------

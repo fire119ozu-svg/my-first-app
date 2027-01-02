@@ -13,6 +13,7 @@
  *   5. 対象物情報     … 入力した対象物情報と届出状況
  */
 import { addLedgerSheets } from './ledger/ledger';
+import { entryNoteLines, recordName, recordsOf } from '../logic/phases';
 import type ExcelJS from 'exceljs';
 import { addGuidanceSheet, addImprovementSheet, addNoticeSheet, collectFindings } from './officialForms';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
@@ -30,7 +31,7 @@ import {
   openingPlace,
 } from '../logic/openings';
 import type { BuildingInfo, ChecklistItem, CheckResult, FloorKey, InspectionCase, OpeningFloorRecord } from '../types/inspection';
-import { formatPhone } from './officialFormat';
+import { formatPhone, toWareki } from './officialFormat';
 import { addWindowlessForms } from './windowlessForm';
 import {
   estimateLines,
@@ -311,7 +312,7 @@ function addChecklistSheet(wb: Workbook, ctx: Ctx, exportedAt: Date) {
       formatLegal(item.legalBasis),
       formatResult(result, item.category),
       record,
-      entry?.memo ?? '',
+      entryNoteLines(entry).join('\n'),
     ];
     row.eachCell({ includeEmpty: true }, (cell, col) => {
       if (col === 1) style(cell, { center: true });
@@ -391,7 +392,7 @@ function addFindingsSheet(wb: Workbook, ctx: Ctx) {
       idx + 1,
       withBuilding(ctx, x, `${x.item.title}\n(${x.item.id})`, '\n'),
       formatLegal(x.item.legalBasis),
-      entry?.memo || '(指摘内容未記入)',
+      entryNoteLines(entry).join('\n') || '(指摘内容未記入)',
       recordText(ctx, x),
     ];
     row.eachCell({ includeEmpty: true }, (cell, col) => style(cell, { center: col === 1 }));
@@ -706,15 +707,31 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
       ...openingGroups,
       ...rows
         .filter((x) => x.building === b)
-        .map((x) => {
+        .flatMap((x): Group[] => {
           const entry = c.entries[x.key];
-          return {
-            heading: `${prefix}No.${x.no} ${x.item.title}(${x.item.id}) 判定:${formatResult(entry?.result, x.item.category)}`,
-            headColor: RESULT_STYLE[entry?.result ?? 'pending'].color,
-            memo: entry?.memo ?? '',
-            photos: itemPhotos(ctx, x.key),
-            captions: entry?.photoCaptions ?? {},
-          };
+          // 設備等の記録(届出ごと)の写真は、記録ごとに見出しを分ける(試験版:2027年1月2日、利用者の指示)
+          const records = recordsOf(entry).map((r) => ({
+            heading: `${prefix}No.${x.no} ${[recordName(x.item.id, r), floorLabel(r.floor), r.place.trim()].filter(Boolean).join(' ')}`,
+            memo: [
+              r.quantity?.trim() ? `数量 ${r.quantity.trim()}` : '',
+              r.date ? `届出 ${toWareki(r.date)}` : '',
+              r.number.trim() ? `第${r.number.trim()}号` : '',
+            ]
+              .filter(Boolean)
+              .join(' '),
+            photos: toPhotos(r.photoIds ?? []),
+            captions: r.photoCaptions ?? {},
+          }));
+          return [
+            {
+              heading: `${prefix}No.${x.no} ${x.item.title}(${x.item.id}) 判定:${formatResult(entry?.result, x.item.category)}`,
+              headColor: RESULT_STYLE[entry?.result ?? 'pending'].color,
+              memo: entryNoteLines(entry).join('\n'),
+              photos: itemPhotos(ctx, x.key),
+              captions: entry?.photoCaptions ?? {},
+            },
+            ...records,
+          ];
         })
         .filter((g) => g.photos.length > 0),
     ];
@@ -825,6 +842,11 @@ export interface BuildOptions {
   exportedAt?: Date;
   /** 添付写真(省略時は写真シートを作らない) */
   photos?: ExportPhoto[];
+  /**
+   * チェックリスト・指摘事項・階別記録・対象物情報のシートも作る(既定は作らない)。
+   * 利用者の業務では使わないため出力しない(2027年1月2日、利用者の指示)。テストでは中身を確かめるために作る
+   */
+  recordSheets?: boolean;
 }
 
 export function buildWorkbook(ExcelJSLib: typeof ExcelJS, c: InspectionCase, opts: BuildOptions = {}): Workbook {
@@ -852,11 +874,14 @@ export function buildWorkbook(ExcelJSLib: typeof ExcelJS, c: InspectionCase, opt
   addWindowlessForms(wb, c);
   // 防火対象物台帳(台帳表〜テナント台帳)
   addLedgerSheets(wb, c);
-  // チェックリスト・指摘事項・階別記録・対象物情報は一番右(最後)にまとめる(2026年12月30日、利用者の指示)
-  addChecklistSheet(wb, ctx, exportedAt);
-  addFindingsSheet(wb, ctx);
-  addPerFloorSheet(wb, ctx);
-  addBuildingSheet(wb, ctx);
+  // チェックリスト・指摘事項・階別記録・対象物情報は出力しない(2027年1月2日、利用者の指示)。
+  // 作る場合は一番右(最後)にまとめる(2026年12月30日、利用者の指示)
+  if (opts.recordSheets) {
+    addChecklistSheet(wb, ctx, exportedAt);
+    addFindingsSheet(wb, ctx);
+    addPerFloorSheet(wb, ctx);
+    addBuildingSheet(wb, ctx);
+  }
   addViews(wb);
   return wb;
 }
