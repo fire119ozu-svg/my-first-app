@@ -11,7 +11,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CaseTabs } from '../components/CaseTabs';
 import { Header, HeaderLink } from '../components/Header';
 import { PhotoStrip } from '../components/PhotoStrip';
-import { RecordCard } from '../components/OpeningRecordsInput';
+import { photoFieldKey, RecordCard } from '../components/OpeningRecordsInput';
+import type { MoveTarget } from '../components/PhotoStrip';
+import { withCaption, withoutPhoto } from '../components/formPhotos';
 import type { FormPhotoHandlers } from '../components/formPhotos';
 import type { BuildingFormState } from '../logic/buildingForm';
 import { ReferenceSheet } from '../components/ReferenceSheet';
@@ -31,6 +33,7 @@ import {
   removeEquipmentRecord,
   removeFloorDefect,
   setOpeningRecord,
+  addPhotoToOpening,
   setPhotoCaption,
   updateEntryField,
   updateEquipmentRecord,
@@ -38,12 +41,13 @@ import {
 } from '../logic/inspectionCase';
 import {
   emptyOpeningRecord,
+  openingPlace,
   toOpeningRecordForms,
   validateOpeningRecords,
   windowlessFloors,
   type OpeningRecordForm,
 } from '../logic/openings';
-import { defectKinds, defectsOf, hasEquipmentRecords, isPreCheck, isWholeBuilding, RECORD_ITEMS, recordsOf } from '../logic/phases';
+import { defectKinds, defectsOf, hasEquipmentRecords, isPreCheck, isWholeBuilding, RECORD_ITEMS, recordName, recordsOf } from '../logic/phases';
 import { processImage } from '../photos/processImage';
 import { paths } from '../router';
 import { deletePhoto, getCase, saveCase, savePhoto } from '../storage/caseStore';
@@ -112,11 +116,13 @@ export function FieldScreen({ caseId }: { caseId: string }) {
   );
 
   const onAddPhotos = useCallback(
-    async (key: string, files: File[], caption: string) => {
+    /** recordId を渡すと、その設備等の記録(届出ごと)の写真として足す */
+    async (key: string, files: File[], caption: string, recordId?: string) => {
       const cid = current.current?.id;
       if (!cid) return;
       setPhotoError(null);
-      const bump = (n: number) => setPendingPhotos((p) => ({ ...p, [key]: Math.max(0, (p[key] ?? 0) + n) }));
+      const pendingKey = recordId ? `${key}#${recordId}` : key;
+      const bump = (n: number) => setPendingPhotos((p) => ({ ...p, [pendingKey]: Math.max(0, (p[pendingKey] ?? 0) + n) }));
       bump(files.length);
       for (const file of files) {
         try {
@@ -124,7 +130,14 @@ export function FieldScreen({ caseId }: { caseId: string }) {
           const id = newId();
           await savePhoto({ id, caseId: cid, itemId: key, ...img, createdAt: new Date().toISOString() });
           // 写真のコメントに階を入れておく(この階の写真として表示し、Excel の写真シートにも出る)
-          commit((c) => setPhotoCaption(addEntryPhoto(c, key, id), key, id, caption));
+          if (recordId) {
+            commit((c) =>
+              updateEquipmentRecord(c, key, recordId, (r) => ({
+                photoIds: [...(r.photoIds ?? []), id],
+                photoCaptions: caption ? { ...r.photoCaptions, [id]: caption } : (r.photoCaptions ?? {}),
+              })),
+            );
+          } else commit((c) => setPhotoCaption(addEntryPhoto(c, key, id), key, id, caption));
         } catch (e) {
           setPhotoError(e instanceof Error ? `写真を追加できませんでした(${e.message})` : '写真を追加できませんでした');
         } finally {
@@ -254,7 +267,21 @@ export function FieldScreen({ caseId }: { caseId: string }) {
                   )
                 }
                 onChangeRecord={(id, patch) => commit((c) => updateEquipmentRecord(c, keyOf(item.id), id, patch))}
-                onRemoveRecord={(id) => commit((c) => removeEquipmentRecord(c, keyOf(item.id), id))}
+                onRemoveRecord={(id) => {
+                  const rec = recordsOf(data.entries[keyOf(item.id)]).find((r) => r.id === id);
+                  commit((c) => removeEquipmentRecord(c, keyOf(item.id), id));
+                  for (const pid of rec?.photoIds ?? []) void deletePhoto(pid).catch(() => undefined);
+                }}
+                recordPhotos={{
+                  pending: (recId) => pendingPhotos[`${keyOf(item.id)}#${recId}`] ?? 0,
+                  add: (recId, files) => void onAddPhotos(keyOf(item.id), files, floorLabel(f), recId),
+                  remove: (recId, pid) => {
+                    commit((c) => updateEquipmentRecord(c, keyOf(item.id), recId, (r) => withoutPhoto({ photoIds: r.photoIds ?? [], photoCaptions: r.photoCaptions ?? {} }, pid)));
+                    void deletePhoto(pid).catch(() => undefined);
+                  },
+                  caption: (recId, pid, caption) =>
+                    commit((c) => updateEquipmentRecord(c, keyOf(item.id), recId, (r) => withCaption({ photoCaptions: r.photoCaptions ?? {} }, pid, caption))),
+                }}
                 onField={(fieldKey, v) => commit((c) => updateEntryField(c, keyOf(item.id), fieldKey, v))}
                 onAddPhotos={(files) => void onAddPhotos(keyOf(item.id), files, f === WHOLE ? '棟全体' : floorLabel(f))}
                 onRemovePhoto={(id) => {
@@ -305,6 +332,7 @@ function FieldItem(props: {
   onAddRecord: () => void;
   onChangeRecord: (id: string, patch: Partial<Omit<EquipmentRecord, 'id' | 'floor'>>) => void;
   onRemoveRecord: (id: string) => void;
+  recordPhotos: RecordPhotoHandlers;
   onField: (fieldKey: string, v: ItemFieldValue) => void;
   onAddPhotos: (files: File[]) => void;
   onRemovePhoto: (id: string) => void;
@@ -356,6 +384,7 @@ function FieldItem(props: {
           onAdd={props.onAddRecord}
           onChange={props.onChangeRecord}
           onRemove={props.onRemoveRecord}
+          photos={props.recordPhotos}
         />
       )}
       {defects.map((d) => (
@@ -434,6 +463,14 @@ function FieldItem(props: {
   );
 }
 
+/** 設備等の記録(届出ごと)の写真の操作 */
+interface RecordPhotoHandlers {
+  pending: (recordId: string) => number;
+  add: (recordId: string, files: File[]) => void;
+  remove: (recordId: string, photoId: string) => void;
+  caption: (recordId: string, photoId: string, caption: string) => void;
+}
+
 /**
  * 火を使用する設備等・少量危険物・指定可燃物の記録(1台・1か所ごとに場所・届出年月日・届出番号、少量危険物・指定可燃物は数量)。
  * 台帳裏の各種届出事項に1件1行で書く(試験版:2027年1月2日、利用者の指示)
@@ -445,8 +482,9 @@ function EquipmentRecords(props: {
   onAdd: () => void;
   onChange: (id: string, patch: Partial<Omit<EquipmentRecord, 'id' | 'floor'>>) => void;
   onRemove: (id: string) => void;
+  photos: RecordPhotoHandlers;
 }) {
-  const { item, records, readOnly } = props;
+  const { item, records, readOnly, photos } = props;
   const quantity = RECORD_ITEMS[item.id]?.quantity;
   return (
     <div className="equipment-records">
@@ -523,6 +561,16 @@ function EquipmentRecords(props: {
               号
             </span>
           </label>
+          <PhotoStrip
+            title={`${recordName(item.id, r)} 記録${i + 1}`}
+            photoIds={r.photoIds ?? []}
+            captions={r.photoCaptions ?? NO_CAPTIONS}
+            readOnly={readOnly}
+            pending={photos.pending(r.id)}
+            onAdd={(files) => photos.add(r.id, files)}
+            onRemove={(pid) => photos.remove(r.id, pid)}
+            onCaption={(pid, caption) => photos.caption(r.id, pid, caption)}
+          />
         </div>
       ))}
       {!readOnly && (
@@ -599,6 +647,52 @@ function FieldOpening(props: {
     },
   };
 
+  /**
+   * 写真の移し先:この階の全景・開口部と、同じ棟のほかの階(記録済み)の全景・開口部
+   * (撮る欄を間違えたとき用。試験版:2027年1月2日、利用者の指示)
+   */
+  const label = (f: string, o?: Parameters<typeof openingPlace>[0], i?: number) =>
+    `${floorLabel(f)} ${o ? `開口部${(i ?? 0) + 1}${openingPlace(o) ? `(${openingPlace(o)})` : ''}` : '全景'}`;
+  const targets: MoveTarget[] = [];
+  if (form) {
+    targets.push({ key: photoFieldKey(form.id), label: label(floor) });
+    form.openings.forEach((o, i) => targets.push({ key: photoFieldKey(form.id, o.id), label: label(floor, o, i) }));
+  }
+  for (const r of building.openingRecords) {
+    if (r.floor === floor) continue;
+    targets.push({ key: photoFieldKey(r.id), label: label(r.floor) });
+    r.openings.forEach((o, i) => targets.push({ key: photoFieldKey(r.id, o.id), label: label(r.floor, o, i) }));
+  }
+  const movePhoto = (photoId: string, fromKey: string, toKey: string) => {
+    const cur = latest.current;
+    if (!cur) return;
+    const [, fromOpening] = fromKey.split('|');
+    const [toRecord, toOpening] = toKey.split('|');
+    const caption = (fromOpening ? cur.openings.find((o) => o.id === fromOpening)?.photoCaptions : cur.photoCaptions)?.[photoId] ?? '';
+    const strip = <T extends { photoIds: string[]; photoCaptions: Record<string, string> }>(x: T): T =>
+      fromOpening ? x : withoutPhoto(x, photoId);
+    // 移し元から外す
+    let next: OpeningRecordForm = {
+      ...strip(cur),
+      openings: cur.openings.map((o) => (o.id === fromOpening ? withoutPhoto(o, photoId) : o)),
+    };
+    if (toRecord === cur.id) {
+      // 同じ階の中で移す
+      const add = <T extends { photoIds: string[]; photoCaptions: Record<string, string> }>(x: T): T => ({
+        ...x,
+        photoIds: [...x.photoIds, photoId],
+        photoCaptions: caption ? { ...x.photoCaptions, [photoId]: caption } : x.photoCaptions,
+      });
+      next = toOpening ? { ...next, openings: next.openings.map((o) => (o.id === toOpening ? add(o) : o)) } : add(next);
+      apply(next);
+      return;
+    }
+    const toFloor = building.openingRecords.find((r) => r.id === toRecord)?.floor;
+    if (!toFloor) return;
+    apply(next);
+    commit((c) => addPhotoToOpening(c, building.id, toFloor, toOpening || undefined, photoId, caption));
+  };
+
   const errors = form ? validateOpeningRecords([form], [floor]).errors : {};
   const shown = open || !!form;
   return (
@@ -625,7 +719,7 @@ function FieldOpening(props: {
         <fieldset className="field-opening-body" disabled={readOnly}>
           <RecordCard
             record={form}
-            target={{ buildingId: building.id, photos }}
+            target={{ buildingId: building.id, photos, move: { targets, onMove: movePhoto } }}
             floorAreas={{ [floor]: floorArea() }}
             floors={[floor]}
             usedFloors={[]}

@@ -39,7 +39,7 @@ interface Props {
 }
 
 /** 規模の欄にある入力の検証エラー(あれば規模を閉じない) */
-const SCALE_ERROR = /^(totalFloorArea|floorsAbove|floorsBelow|height|tenants$|tenant:|floorArea:|floor:)/;
+const SCALE_ERROR = /^(totalFloorArea|floorsAbove|floorsBelow|height|floorArea:|floor:)/;
 
 /** 閉じたときに見出しの下に出す規模の要約(例:延べ8,725.9㎡・地上10階・地下1階・収容320人) */
 function summarizeScale(form: BuildingFormState, areaTotal: number | null, capacity: number | null): string {
@@ -96,7 +96,7 @@ export function BuildingForm({ form, errors, onChange, photos, title, showNotifi
             </select>
           )}
         </Field>
-        {composite && <p className="field-hint usage-hint">含まれる用途は、下の「規模」で入力するテナントの用途から自動で設定されます。</p>}
+        {composite && <p className="field-hint usage-hint">含まれる用途は、下の「テナント」で入力するテナントの用途から自動で設定されます。</p>}
 
         <div className="field renovation">
           <span className="field-label">増改築の有無</span>
@@ -139,6 +139,21 @@ export function BuildingForm({ form, errors, onChange, photos, title, showNotifi
           />
         </div>
       </Section>
+
+      {/* 16項のテナントは「規模」の外に置き、いつでも見えるようにする(試験版:2027年1月2日、利用者の指示) */}
+      {composite && (
+        <Section title={`${title}のテナント`}>
+          {floors.length === 0 && <p className="field-hint">入居階は、「規模」で地上階数を入力すると選べます。</p>}
+          <TenantsInput
+            tenants={form.tenants}
+            floors={floors}
+            errors={errors}
+            summary={summary}
+            fallback={form.capacityFallback}
+            onChange={(v) => set('tenants', v)}
+          />
+        </Section>
+      )}
 
       <section className="section">
         <div className={`section-body opening-section${scaleError ? ' has-error' : ''}`}>
@@ -192,14 +207,7 @@ export function BuildingForm({ form, errors, onChange, photos, title, showNotifi
                 onUsesChange={(v) => set('floorUses', v)}
               />
               {composite ? (
-                <TenantsInput
-                  tenants={form.tenants}
-                  floors={floors}
-                  errors={errors}
-                  summary={summary}
-                  fallback={form.capacityFallback}
-                  onChange={(v) => set('tenants', v)}
-                />
+                <p className="field-hint">収容人員は、上の「テナント」で入力します。</p>
               ) : (
                 <FloorCapacityInput
                   floors={floors}

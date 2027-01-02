@@ -2,7 +2,9 @@ import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import {
   addEntryPhoto,
+  addEquipmentRecord,
   allEntryKeys,
+  allPhotoIds,
   createCase,
   entryKey,
   setPhotoCaption,
@@ -153,6 +155,18 @@ const JPEG = Buffer.from(
 describe('buildWorkbook with photos', () => {
   const photo = (id: string, itemId: string, w = 1600, h = 1200): ExportPhoto => ({
     id, itemId, data: JPEG, width: w, height: h, createdAt: '2026-11-27T01:23:00Z',
+  });
+
+  it('設備等の記録(届出ごと)の写真は、記録ごとに見出しを分ける', async () => {
+    let c = sampleCase();
+    c = addEquipmentRecord(c, K('FU-001'), { floor: '1', place: '厨房', date: '2026-12-03', number: '12', photoIds: ['r1'], photoCaptions: { r1: 'コンロ' } });
+    c = addEquipmentRecord(c, K('FU-001'), { floor: '1', place: '休憩室', date: '', number: '', photoIds: ['r2'], photoCaptions: {} });
+    expect(allPhotoIds(c)).toEqual(expect.arrayContaining(['r1', 'r2']));
+    const wb = await roundTrip(c, [photo('r1', K('FU-001')), photo('r2', K('FU-001'))]);
+    const all = texts(wb.getWorksheet('写真')!);
+    expect(all.some((t) => t.includes('厨房設備 1階 厨房'))).toBe(true);
+    expect(all).toContain('届出 令和8年12月3日 第12号');
+    expect(all.some((t) => t.includes('厨房設備 1階 休憩室'))).toBe(true);
   });
 
   it('写真シートは1ページに3組入れ、見出しと最初の写真が別のページに分かれないよう改ページする', async () => {

@@ -520,6 +520,9 @@ export interface EquipmentRecord {
   number: string;
   /** 少量危険物・指定可燃物のみ:数量(品名も書ける。例:灯油 400L) */
   quantity?: string;
+  /** この設備(届出)の写真(同じ階に2台あるときなど、届出ごとに分けて撮る) */
+  photoIds?: string[];
+  photoCaptions?: Record<string, string>;
 }
 
 /** 現場チェックで入力した不備(1件) */

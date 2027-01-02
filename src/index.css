@@ -1400,3 +1400,10 @@ fieldset.item-field > legend + * { clear: both; }
 .choice-chips { margin-top: 4px; }
 .site-codes { margin: 12px 0; }
 .site-codes p { margin: 4px 0; }
+.viewer-move { padding: 0 12px 8px; }
+.viewer-move select {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+  border-radius: 8px;
+}

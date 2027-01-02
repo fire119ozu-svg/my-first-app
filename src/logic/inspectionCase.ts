@@ -272,7 +272,10 @@ export function setPhotoCaption(
 export function allPhotoIds(c: InspectionCase): string[] {
   return c.buildings.flatMap((b) => [
     ...buildingInfoPhotoIds(b),
-    ...checklistOf(c, b.id).flatMap((id) => c.entries[entryKey(b.id, id)]?.photoIds ?? []),
+    ...checklistOf(c, b.id).flatMap((id) => {
+      const e = c.entries[entryKey(b.id, id)];
+      return [...(e?.photoIds ?? []), ...(e?.equipmentRecords ?? []).flatMap((r) => r.photoIds ?? [])];
+    }),
   ]);
 }
 
@@ -365,10 +368,12 @@ export function updateEquipmentRecord(
   c: InspectionCase,
   key: string,
   id: string,
-  patch: Partial<Omit<EquipmentRecord, 'id' | 'floor'>>,
+  patch: Partial<Omit<EquipmentRecord, 'id' | 'floor'>> | ((r: EquipmentRecord) => Partial<EquipmentRecord>),
   now = new Date(),
 ): InspectionCase {
-  const list = (c.entries[key]?.equipmentRecords ?? []).map((r) => (r.id === id ? { ...r, ...patch } : r));
+  const list = (c.entries[key]?.equipmentRecords ?? []).map((r) =>
+    r.id === id ? { ...r, ...(typeof patch === 'function' ? patch(r) : patch) } : r,
+  );
   return updateEntry(c, key, { equipmentRecords: list }, now);
 }
 
@@ -400,4 +405,42 @@ export function setOpeningRecord(
   const meta = { inspectionDate: c.inspectionDate, inspectors: c.inspectors, office: c.office };
   const next = updateCaseInfo(c, c.site, buildings, meta, now).case;
   return { ...next, status: c.status === 'draft' ? 'inspecting' : c.status };
+}
+
+/**
+ * 有効開口部の写真を、同じ棟の別の階の記録(全景、又は開口部)へ移す(試験版:2027年1月2日、利用者の指示)。
+ * 移し先の階の記録に写真IDとコメントを足す。移し元から外すのは画面側(入力中の階の内容)で行う
+ */
+export function addPhotoToOpening(
+  c: InspectionCase,
+  buildingId: string,
+  floor: string,
+  openingId: string | undefined,
+  photoId: string,
+  caption: string,
+  now = new Date(),
+): InspectionCase {
+  const add = <T extends { photoIds: string[]; photoCaptions: Record<string, string> }>(x: T): T => ({
+    ...x,
+    photoIds: [...x.photoIds.filter((p) => p !== photoId), photoId],
+    photoCaptions: caption ? { ...x.photoCaptions, [photoId]: caption } : x.photoCaptions,
+  });
+  return {
+    ...c,
+    buildings: c.buildings.map((b) =>
+      b.id !== buildingId
+        ? b
+        : {
+            ...b,
+            openingRecords: b.openingRecords.map((r) =>
+              r.floor !== floor
+                ? r
+                : openingId
+                  ? { ...r, openings: r.openings.map((o) => (o.id === openingId ? add(o) : o)) }
+                  : add(r),
+            ),
+          },
+    ),
+    updatedAt: now.toISOString(),
+  };
 }

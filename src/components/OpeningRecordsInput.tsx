@@ -26,13 +26,20 @@ import { openingPhotoKey } from '../logic/inspectionCase';
 import { parseNumber } from '../logic/number';
 import type { FloorKey, OpeningDirection, OpeningKind } from '../types/inspection';
 import { withCaption, withoutPhoto, type FormPhotoHandlers } from './formPhotos';
-import { PhotoStrip } from './PhotoStrip';
+import { PhotoStrip, type MoveTarget } from './PhotoStrip';
 
 /** 写真の追加先(棟・記録・開口部)と操作 */
-interface PhotoTarget {
+export interface PhotoTarget {
   buildingId: string;
   photos: FormPhotoHandlers;
+  /**
+   * 写真を別の欄へ移す(現場チェック。試験版)。欄のキーは「記録ID|開口部ID」(全景は開口部IDが空)
+   */
+  move?: { targets: MoveTarget[]; onMove: (photoId: string, fromKey: string, toKey: string) => void };
 }
+
+/** 写真の欄のキー(移し先の指定に使う) */
+export const photoFieldKey = (recordId: string, openingId = '') => `${recordId}|${openingId}`;
 
 type Update<T> = (x: T) => T;
 const mapRecord =
@@ -53,8 +60,11 @@ function FormPhotoField<T extends { photoIds: string[]; photoCaptions: Record<st
   target: PhotoTarget;
   update: (fn: Update<T>) => Update<BuildingFormState>;
   onChange: (v: T) => void;
+  /** この欄のキー(photoFieldKey) */
+  fieldKey: string;
 }) {
-  const { label, title, photoKey, value, target, update, onChange } = props;
+  const { label, title, photoKey, value, target, update, onChange, fieldKey } = props;
+  const move = target.move;
   return (
     <div className="opening-photos">
       <span className="sub-label">{label}</span>
@@ -67,6 +77,8 @@ function FormPhotoField<T extends { photoIds: string[]; photoCaptions: Record<st
         onAdd={(files) => target.photos.add(photoKey, files, (b, id) => update((x) => ({ ...x, photoIds: [...x.photoIds, id] }))(b))}
         onRemove={(id) => target.photos.remove([id], update((x) => withoutPhoto(x, id)))}
         onCaption={(id, caption) => onChange(withCaption(value, id, caption))}
+        moveTargets={move?.targets.filter((t) => t.key !== fieldKey)}
+        onMove={move && ((id, to) => move.onMove(id, fieldKey, to))}
       />
     </div>
   );
@@ -200,6 +212,7 @@ function OpeningRow(props: {
         target={target}
         update={(fn) => mapOpening(recordId, o.id, fn)}
         onChange={onChange}
+        fieldKey={photoFieldKey(recordId, o.id)}
       />
     </div>
   );
@@ -295,6 +308,7 @@ export function RecordCard(props: {
         target={target}
         update={(fn) => mapRecord(r.id, fn)}
         onChange={onChange}
+        fieldKey={photoFieldKey(r.id)}
       />
 
       {r.openings.map((o, i) => (

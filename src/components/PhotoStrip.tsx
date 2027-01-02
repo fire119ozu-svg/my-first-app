@@ -57,9 +57,17 @@ interface StripProps {
   onAdd: (files: File[]) => void;
   onRemove: (photoId: string) => void;
   onCaption: (photoId: string, caption: string) => void;
+  /** 写真の移し先(有効開口部の全景・窓。撮る欄を間違えたとき用) */
+  moveTargets?: MoveTarget[];
+  onMove?: (photoId: string, targetKey: string) => void;
 }
 
-export function PhotoStrip({ title, photoIds, captions, readOnly, pending, onAdd, onRemove, onCaption }: StripProps) {
+export interface MoveTarget {
+  key: string;
+  label: string;
+}
+
+export function PhotoStrip({ title, photoIds, captions, readOnly, pending, onAdd, onRemove, onCaption, moveTargets, onMove }: StripProps) {
   const input = useRef<HTMLInputElement>(null);
   const [viewing, setViewing] = useState<number | null>(null);
 
@@ -116,6 +124,15 @@ export function PhotoStrip({ title, photoIds, captions, readOnly, pending, onAdd
             const rest = photoIds.length - 1;
             setViewing(rest === 0 ? null : Math.min(viewing, rest - 1));
           }}
+          moveTargets={moveTargets}
+          onMove={
+            onMove &&
+            ((id, key) => {
+              onMove(id, key);
+              const rest = photoIds.length - 1;
+              setViewing(rest === 0 ? null : Math.min(viewing, rest - 1));
+            })
+          }
         />
       )}
     </div>
@@ -132,8 +149,10 @@ function PhotoViewer(props: {
   onIndex: (i: number) => void;
   onClose: () => void;
   onRemove: (id: string) => void;
+  moveTargets?: MoveTarget[];
+  onMove?: (id: string, targetKey: string) => void;
 }) {
-  const { title, photoIds, index, captions, readOnly, onCaption, onIndex, onClose, onRemove } = props;
+  const { title, photoIds, index, captions, readOnly, onCaption, onIndex, onClose, onRemove, moveTargets, onMove } = props;
   const id = photoIds[index];
   const { url, photo } = usePhotoUrl(id, 'blob');
   const count = photoIds.length;
@@ -184,6 +203,26 @@ function PhotoViewer(props: {
           />
         )}
       </div>
+      {!readOnly && onMove && moveTargets && moveTargets.length > 0 && (
+        <div className="viewer-move">
+          <select
+            aria-label="この写真を移す"
+            value=""
+            onChange={(e) => {
+              const key = e.target.value;
+              const target = moveTargets.find((t) => t.key === key);
+              if (target && confirm(`この写真を「${target.label}」へ移しますか?`)) onMove(id, key);
+            }}
+          >
+            <option value="">この写真を移す…</option>
+            {moveTargets.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="viewer-bar bottom">
         <button type="button" className="viewer-btn" disabled={index === 0} onClick={() => onIndex(index - 1)}>
           ‹ 前

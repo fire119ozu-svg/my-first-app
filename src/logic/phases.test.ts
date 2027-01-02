@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getChecklistItem } from '../data/checklistItems';
 import { makeBuilding } from '../test/fixtures';
-import { addFloorDefect, createCase, entryKey, judgeFromField, removeFloorDefect, setOpeningRecord, updateEntry } from './inspectionCase';
+import { addFloorDefect, addPhotoToOpening, createCase, entryKey, judgeFromField, removeFloorDefect, setOpeningRecord, updateEntry } from './inspectionCase';
 import { defectLine, entryNoteLines, guidanceLines, isPreCheck, isWholeBuilding } from './phases';
 import type { OpeningFloorRecord } from '../types/inspection';
 
@@ -72,5 +72,15 @@ describe('現場チェックの有効開口部', () => {
     c = setOpeningRecord(c, b.id, '2', null, false);
     expect(c.buildings[0].openingRecords).toEqual([]);
     expect(c.buildings[0].hasWindowlessFloor).toBe(true);
+  });
+
+  it('写真を別の階の記録(全景・開口部)へ移す', () => {
+    const b = makeBuilding({ openingRecords: [{ ...opening(100), id: 'r3', floor: '3' }] });
+    let c = createCase({ name: 'x', address: '' } as never, [b], { inspectionDate: '2026-12-03', inspectors: [], office: { department: '', phone: '' } });
+    c = addPhotoToOpening(c, b.id, '3', 'w', 'p1', '北面');
+    expect(c.buildings[0].openingRecords[0].openings[0].photoIds).toEqual(['p1']);
+    expect(c.buildings[0].openingRecords[0].openings[0].photoCaptions).toEqual({ p1: '北面' });
+    c = addPhotoToOpening(c, b.id, '3', undefined, 'p2', '');
+    expect(c.buildings[0].openingRecords[0].photoIds).toEqual(['p2']);
   });
 });

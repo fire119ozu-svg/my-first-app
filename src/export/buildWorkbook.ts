@@ -13,7 +13,7 @@
  *   5. 対象物情報     … 入力した対象物情報と届出状況
  */
 import { addLedgerSheets } from './ledger/ledger';
-import { entryNoteLines } from '../logic/phases';
+import { entryNoteLines, recordName, recordsOf } from '../logic/phases';
 import type ExcelJS from 'exceljs';
 import { addGuidanceSheet, addImprovementSheet, addNoticeSheet, collectFindings } from './officialForms';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
@@ -31,7 +31,7 @@ import {
   openingPlace,
 } from '../logic/openings';
 import type { BuildingInfo, ChecklistItem, CheckResult, FloorKey, InspectionCase, OpeningFloorRecord } from '../types/inspection';
-import { formatPhone } from './officialFormat';
+import { formatPhone, toWareki } from './officialFormat';
 import { addWindowlessForms } from './windowlessForm';
 import {
   estimateLines,
@@ -707,15 +707,31 @@ function addPhotoSheet(wb: Workbook, ctx: Ctx) {
       ...openingGroups,
       ...rows
         .filter((x) => x.building === b)
-        .map((x) => {
+        .flatMap((x): Group[] => {
           const entry = c.entries[x.key];
-          return {
-            heading: `${prefix}No.${x.no} ${x.item.title}(${x.item.id}) 判定:${formatResult(entry?.result, x.item.category)}`,
-            headColor: RESULT_STYLE[entry?.result ?? 'pending'].color,
-            memo: entryNoteLines(entry).join('\n'),
-            photos: itemPhotos(ctx, x.key),
-            captions: entry?.photoCaptions ?? {},
-          };
+          // 設備等の記録(届出ごと)の写真は、記録ごとに見出しを分ける(試験版:2027年1月2日、利用者の指示)
+          const records = recordsOf(entry).map((r) => ({
+            heading: `${prefix}No.${x.no} ${[recordName(x.item.id, r), floorLabel(r.floor), r.place.trim()].filter(Boolean).join(' ')}`,
+            memo: [
+              r.quantity?.trim() ? `数量 ${r.quantity.trim()}` : '',
+              r.date ? `届出 ${toWareki(r.date)}` : '',
+              r.number.trim() ? `第${r.number.trim()}号` : '',
+            ]
+              .filter(Boolean)
+              .join(' '),
+            photos: toPhotos(r.photoIds ?? []),
+            captions: r.photoCaptions ?? {},
+          }));
+          return [
+            {
+              heading: `${prefix}No.${x.no} ${x.item.title}(${x.item.id}) 判定:${formatResult(entry?.result, x.item.category)}`,
+              headColor: RESULT_STYLE[entry?.result ?? 'pending'].color,
+              memo: entryNoteLines(entry).join('\n'),
+              photos: itemPhotos(ctx, x.key),
+              captions: entry?.photoCaptions ?? {},
+            },
+            ...records,
+          ];
         })
         .filter((g) => g.photos.length > 0),
     ];
