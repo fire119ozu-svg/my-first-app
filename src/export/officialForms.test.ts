@@ -232,12 +232,12 @@ describe('official forms', () => {
   it('現場チェックの不備(階・種類・場所)を指導事項の「・場所」に書く(判定で書いたメモはその後)', async () => {
     let c = createCase(site, [a], meta);
     const k = entryKey('a', 'EQ-001');
-    c = addFloorDefect(c, k, { floor: '2', kind: '未設置', memo: '事務所' });
+    c = addFloorDefect(c, k, { floor: '2', place: '事務所', kind: '未設置', memo: '' });
     c = updateEntry(c, k, { result: 'nonCompliant', memo: '屋上' });
     const rows: string[] = [];
     (await load(c)).getWorksheet('指導事項')!.eachRow((row) => rows.push(String(row.getCell(1).value ?? '')));
     const i = rows.findIndex((t) => t.startsWith('１　消火器について'));
-    expect(rows.slice(i + 2, i + 4)).toEqual(['　　　・２階 未設置(事務所)', '　　　・屋上']);
+    expect(rows.slice(i + 2, i + 4)).toEqual(['　　　・２階 事務所', '　　　・屋上']);
   });
 
   it('wrapHanging:句読点を行頭に置かず、2行目以降に rest を付ける', () => {

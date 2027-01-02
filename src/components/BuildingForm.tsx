@@ -13,11 +13,11 @@ import { isCompositeUsage } from '../logic/extractChecklist';
 import { parseNumber } from '../logic/number';
 import { renovationPhotoKey } from '../logic/inspectionCase';
 import { floorLabel } from '../logic/floors';
-import { windowlessFloors, type OpeningRecordForm } from '../logic/openings';
+import { windowlessFloors } from '../logic/openings';
 import type { BuildingStructure, UsageCategory } from '../types/inspection';
 import { FloorAreaInput, FloorCapacityInput, TenantsInput } from './CapacityInputs';
 import { ChipGroup, Field, NumberInput, Section, Segmented, TextInput, Toggle } from './controls';
-import { OpeningRecordsInput } from './OpeningRecordsInput';
+import { OpeningSummary } from './OpeningRecordsInput';
 import { useState } from 'react';
 import { withCaption, withoutPhoto, type FormPhotoHandlers } from './formPhotos';
 import { PhotoStrip } from './PhotoStrip';
@@ -70,12 +70,6 @@ export function BuildingForm({ form, errors, onChange, photos, title, showNotifi
   const scaleError = Object.keys(errors).some((k) => SCALE_ERROR.test(k));
   const scaleShown = scaleOpen || scaleError;
   const scaleSummary = summarizeScale(form, areas.total, summary.total);
-
-  /** 有効開口部の記録で無窓階と判定される階が新たに出たら「無窓階あり」をオンにする(オフは手動のみ) */
-  const setOpeningRecords = (openingRecords: OpeningRecordForm[]) => {
-    const becameWindowless = windowless.length === 0 && windowlessFloors(openingRecords).length > 0;
-    onChange({ ...form, openingRecords, hasWindowlessFloor: form.hasWindowlessFloor || becameWindowless });
-  };
 
   return (
     <form className="building-form" onSubmit={(e) => e.preventDefault()} noValidate>
@@ -225,15 +219,7 @@ export function BuildingForm({ form, errors, onChange, photos, title, showNotifi
 
       <section className="section">
         <div className="section-body">
-          <OpeningRecordsInput
-            buildingId={form.id}
-            floorAreas={form.floorAreas}
-            photos={photos}
-            records={form.openingRecords}
-            floors={floors.filter((f) => !f.startsWith('B'))}
-            errors={errors}
-            onChange={setOpeningRecords}
-          />
+          <OpeningSummary records={form.openingRecords} floors={floors.filter((f) => !f.startsWith('B'))} />
         </div>
       </section>
 

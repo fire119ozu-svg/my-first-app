@@ -11,7 +11,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CaseTabs } from '../components/CaseTabs';
 import { Header, HeaderLink } from '../components/Header';
 import { PhotoStrip } from '../components/PhotoStrip';
-import { OPENING_HINT_KEY } from '../components/OpeningRecordsInput';
+import { RecordCard } from '../components/OpeningRecordsInput';
+import type { FormPhotoHandlers } from '../components/formPhotos';
+import type { BuildingFormState } from '../logic/buildingForm';
 import { ReferenceSheet } from '../components/ReferenceSheet';
 import { CATEGORY_LABELS, getChecklistItem } from '../data/checklistItems';
 import { groupByCategory } from '../logic/extractChecklist';
@@ -19,23 +21,33 @@ import { floorApplies, requiredOnFloor } from '../logic/floorRequirements';
 import { floorKeys, floorLabel, incrementCountsKey } from '../logic/floors';
 import {
   addEntryPhoto,
+  addEquipmentRecord,
   addFloorDefect,
   buildingName,
   checklistOf,
   entryKey,
   newId,
   removeEntryPhoto,
+  removeEquipmentRecord,
   removeFloorDefect,
+  setOpeningRecord,
   setPhotoCaption,
   updateEntryField,
+  updateEquipmentRecord,
   updateFloorDefect,
 } from '../logic/inspectionCase';
-import { formatJudgement, judgeRecord } from '../logic/openings';
-import { defectKinds, defectsOf, isPreCheck, isWholeBuilding } from '../logic/phases';
+import {
+  emptyOpeningRecord,
+  toOpeningRecordForms,
+  validateOpeningRecords,
+  windowlessFloors,
+  type OpeningRecordForm,
+} from '../logic/openings';
+import { defectKinds, defectsOf, hasEquipmentRecords, isPreCheck, isWholeBuilding, RECORD_ITEMS, recordsOf } from '../logic/phases';
 import { processImage } from '../photos/processImage';
-import { paths, navigate } from '../router';
+import { paths } from '../router';
 import { deletePhoto, getCase, saveCase, savePhoto } from '../storage/caseStore';
-import type { BuildingInfo, CheckEntry, ChecklistItem, FloorDefect, FloorKey, InspectionCase, ItemFieldValue } from '../types/inspection';
+import type { BuildingInfo, CheckEntry, ChecklistItem, EquipmentRecord, FloorDefect, FloorKey, InspectionCase, ItemFieldValue } from '../types/inspection';
 import { ItemField } from './CheckScreen';
 
 type SaveState = 'saved' | 'saving' | 'error';
@@ -147,12 +159,6 @@ export function FieldScreen({ caseId }: { caseId: string }) {
   const hasWhole = fieldItems.some(isWholeBuilding);
   const defectCount = (fl: FloorKey) =>
     fieldItems.reduce((n, i) => n + defectsOf(data.entries[keyOf(i.id)]).filter((d) => d.floor === fl).length, 0);
-  const opening = f !== WHOLE && !f.startsWith('B') ? building.openingRecords.find((r) => r.floor === f) : undefined;
-
-  const openOpenings = () => {
-    sessionStorage.setItem(OPENING_HINT_KEY, JSON.stringify({ buildingId: building.id, floor: f }));
-    navigate(paths.edit(data.id));
-  };
 
   return (
     <>
@@ -206,15 +212,15 @@ export function FieldScreen({ caseId }: { caseId: string }) {
         </p>
 
         {f !== WHOLE && !f.startsWith('B') && (
-          <section className="section field-opening">
-            <h2 className="section-title">有効開口部(無窓階の判定)</h2>
-            <p>{opening ? formatJudgement(judgeRecord(opening)) : 'この階は未記録'}</p>
-            {!readOnly && (
-              <button type="button" className="secondary-btn" onClick={openOpenings}>
-                {opening ? 'この階の有効開口部を修正' : 'この階の有効開口部を入力'}
-              </button>
-            )}
-          </section>
+          <FieldOpening
+            key={`${building.id}:${f}`}
+            caseId={data.id}
+            building={building}
+            floor={f}
+            readOnly={readOnly}
+            commit={commit}
+            onError={setPhotoError}
+          />
         )}
 
         {shown.length === 0 && <p className="muted center">この{f === WHOLE ? '棟' : '階'}で見る項目はありません。</p>}
@@ -235,6 +241,20 @@ export function FieldScreen({ caseId }: { caseId: string }) {
                 onAddDefect={(kind) => commit((c) => addFloorDefect(c, keyOf(item.id), { floor: f, kind, memo: '' }))}
                 onChangeDefect={(id, patch) => commit((c) => updateFloorDefect(c, keyOf(item.id), id, patch))}
                 onRemoveDefect={(id) => commit((c) => removeFloorDefect(c, keyOf(item.id), id))}
+                onAddRecord={() =>
+                  commit((c) =>
+                    addEquipmentRecord(c, keyOf(item.id), {
+                      floor: f,
+                      place: '',
+                      date: '',
+                      number: '',
+                      ...(item.id === 'FU-005' ? { facility: 'substation' as const } : {}),
+                      ...(RECORD_ITEMS[item.id]?.quantity ? { quantity: '' } : {}),
+                    }),
+                  )
+                }
+                onChangeRecord={(id, patch) => commit((c) => updateEquipmentRecord(c, keyOf(item.id), id, patch))}
+                onRemoveRecord={(id) => commit((c) => removeEquipmentRecord(c, keyOf(item.id), id))}
                 onField={(fieldKey, v) => commit((c) => updateEntryField(c, keyOf(item.id), fieldKey, v))}
                 onAddPhotos={(files) => void onAddPhotos(keyOf(item.id), files, f === WHOLE ? '棟全体' : floorLabel(f))}
                 onRemovePhoto={(id) => {
@@ -280,8 +300,11 @@ function FieldItem(props: {
   readOnly: boolean;
   pendingPhotos: number;
   onAddDefect: (kind: string) => void;
-  onChangeDefect: (id: string, patch: Partial<Pick<FloorDefect, 'kind' | 'memo'>>) => void;
+  onChangeDefect: (id: string, patch: Partial<Pick<FloorDefect, 'place' | 'kind' | 'memo'>>) => void;
   onRemoveDefect: (id: string) => void;
+  onAddRecord: () => void;
+  onChangeRecord: (id: string, patch: Partial<Omit<EquipmentRecord, 'id' | 'floor'>>) => void;
+  onRemoveRecord: (id: string) => void;
   onField: (fieldKey: string, v: ItemFieldValue) => void;
   onAddPhotos: (files: File[]) => void;
   onRemovePhoto: (id: string) => void;
@@ -325,8 +348,43 @@ function FieldItem(props: {
           onCounts={(v) => props.onField(incrementCountsKey(def.key), v)}
         />
       ))}
+      {floor !== WHOLE && hasEquipmentRecords(item) && (
+        <EquipmentRecords
+          item={item}
+          records={recordsOf(entry).filter((r) => r.floor === floor)}
+          readOnly={readOnly}
+          onAdd={props.onAddRecord}
+          onChange={props.onChangeRecord}
+          onRemove={props.onRemoveRecord}
+        />
+      )}
       {defects.map((d) => (
         <div key={d.id} className="defect-row">
+          <div className="defect-memo-row">
+            <span className="defect-floor">{label}</span>
+            <input
+              type="text"
+              className="defect-memo"
+              value={d.place ?? ''}
+              disabled={readOnly}
+              placeholder="場所(例:事務室前)"
+              aria-label={`${item.title}の不備の場所`}
+              onChange={(e) => props.onChangeDefect(d.id, { place: e.target.value })}
+            />
+            {!readOnly && (
+              <button
+                type="button"
+                className="defect-remove"
+                aria-label="この不備を消す"
+                onClick={() => {
+                  if (!d.kind && !d.memo.trim() && !(d.place ?? '').trim()) props.onRemoveDefect(d.id);
+                  else if (confirm('この不備を消しますか?')) props.onRemoveDefect(d.id);
+                }}
+              >
+                ×
+              </button>
+            )}
+          </div>
           {kinds.length > 0 && (
             <div className="defect-kinds" role="radiogroup" aria-label="不備の種類">
               {kinds.map((k) => (
@@ -344,30 +402,15 @@ function FieldItem(props: {
               ))}
             </div>
           )}
-          <div className="defect-memo-row">
-            <input
-              type="text"
-              className="defect-memo"
-              value={d.memo}
-              disabled={readOnly}
-              placeholder="場所・内容(例:電気室、標識破損)"
-              aria-label={`${item.title}の不備の場所・内容`}
-              onChange={(e) => props.onChangeDefect(d.id, { memo: e.target.value })}
-            />
-            {!readOnly && (
-              <button
-                type="button"
-                className="defect-remove"
-                aria-label="この不備を消す"
-                onClick={() => {
-                  if (!d.kind && !d.memo.trim()) props.onRemoveDefect(d.id);
-                  else if (confirm('この不備を消しますか?')) props.onRemoveDefect(d.id);
-                }}
-              >
-                ×
-              </button>
-            )}
-          </div>
+          <input
+            type="text"
+            className="defect-memo wide"
+            value={d.memo}
+            disabled={readOnly}
+            placeholder="内容(例:表示灯球切れ)"
+            aria-label={`${item.title}の不備の内容`}
+            onChange={(e) => props.onChangeDefect(d.id, { memo: e.target.value })}
+          />
         </div>
       ))}
       <div className="field-actions">
@@ -388,5 +431,214 @@ function FieldItem(props: {
         />
       </div>
     </article>
+  );
+}
+
+/**
+ * 火を使用する設備等・少量危険物・指定可燃物の記録(1台・1か所ごとに場所・届出年月日・届出番号、少量危険物・指定可燃物は数量)。
+ * 台帳裏の各種届出事項に1件1行で書く(試験版:2027年1月2日、利用者の指示)
+ */
+function EquipmentRecords(props: {
+  item: ChecklistItem;
+  records: EquipmentRecord[];
+  readOnly: boolean;
+  onAdd: () => void;
+  onChange: (id: string, patch: Partial<Omit<EquipmentRecord, 'id' | 'floor'>>) => void;
+  onRemove: (id: string) => void;
+}) {
+  const { item, records, readOnly } = props;
+  const quantity = RECORD_ITEMS[item.id]?.quantity;
+  return (
+    <div className="equipment-records">
+      {records.map((r, i) => (
+        <div key={r.id} className="equipment-record">
+          <div className="equipment-record-head">
+            <span>記録 {i + 1}</span>
+            {!readOnly && (
+              <button
+                type="button"
+                className="defect-remove"
+                aria-label="この記録を消す"
+                onClick={() => {
+                  if (confirm('この記録を消しますか?')) props.onRemove(r.id);
+                }}
+              >
+                ×
+              </button>
+            )}
+          </div>
+          {item.id === 'FU-005' && (
+            <div className="defect-kinds" role="radiogroup" aria-label="変電設備・発電設備">
+              {(
+                [
+                  ['substation', '変電設備'],
+                  ['generator', '発電設備'],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={(r.facility ?? 'substation') === v}
+                  disabled={readOnly}
+                  className={`kind-chip record${(r.facility ?? 'substation') === v ? ' on' : ''}`}
+                  onClick={() => props.onChange(r.id, { facility: v })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <label className="record-field">
+            <span>場所</span>
+            <input type="text" value={r.place} disabled={readOnly} placeholder="例:電気室" onChange={(e) => props.onChange(r.id, { place: e.target.value })} />
+          </label>
+          {quantity && (
+            <label className="record-field">
+              <span>数量</span>
+              <input
+                type="text"
+                value={r.quantity ?? ''}
+                disabled={readOnly}
+                placeholder="例:灯油 400L"
+                onChange={(e) => props.onChange(r.id, { quantity: e.target.value })}
+              />
+            </label>
+          )}
+          <label className="record-field">
+            <span>届出年月日</span>
+            <input type="date" value={r.date} disabled={readOnly} onChange={(e) => props.onChange(r.id, { date: e.target.value })} />
+          </label>
+          <label className="record-field">
+            <span>届出番号</span>
+            <span className="record-number">
+              第
+              <input
+                type="text"
+                inputMode="numeric"
+                value={r.number}
+                disabled={readOnly}
+                onChange={(e) => props.onChange(r.id, { number: e.target.value })}
+              />
+              号
+            </span>
+          </label>
+        </div>
+      ))}
+      {!readOnly && (
+        <button type="button" className="secondary-btn add-record" onClick={props.onAdd}>
+          ＋ 設備を記録(場所・届出番号)
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 有効開口部(無窓階の判定)を、この階の画面の中で入力する(試験版:2027年1月2日、利用者の指示。記録は棟の有効開口部の1か所)。
+ * 入力欄は対象物情報で使っていたものと同じ。入力のたびに保存し、確定した無窓階の判定が新たに出たら「無窓階あり」をオンにする
+ */
+function FieldOpening(props: {
+  caseId: string;
+  building: BuildingInfo;
+  floor: FloorKey;
+  readOnly: boolean;
+  commit: (update: (c: InspectionCase) => InspectionCase) => void;
+  onError: (msg: string | null) => void;
+}) {
+  const { caseId, building, floor, readOnly, commit, onError } = props;
+  const floorArea = (): string => {
+    const v = building.floorAreas?.[floor];
+    return v === undefined ? '' : String(v);
+  };
+  const saved = building.openingRecords.find((r) => r.floor === floor);
+  const [form, setForm] = useState<OpeningRecordForm | null>(() => (saved ? toOpeningRecordForms([saved])[0] : null));
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState<Record<string, number>>({});
+  const latest = useRef(form);
+  latest.current = form;
+
+  /** 入力を保存する(数値でない欄は保存せず、入力欄に注意を出す) */
+  const apply = (next: OpeningRecordForm | null) => {
+    const before = latest.current;
+    latest.current = next;
+    setForm(next);
+    const { records } = validateOpeningRecords(next ? [next] : [], [floor]);
+    const became = !!next && windowlessFloors([next]).length > 0 && !(before && windowlessFloors([before]).length > 0);
+    commit((c) => setOpeningRecord(c, building.id, floor, records[0] ?? null, became));
+  };
+
+  // 写真:保存してから、その時点の入力に写真IDを足す
+  const asState = (r: OpeningRecordForm) => ({ openingRecords: [r] }) as unknown as BuildingFormState;
+  const photos: FormPhotoHandlers = {
+    pending: (key) => pending[key] ?? 0,
+    add: (key, files, attach) => {
+      void (async () => {
+        onError(null);
+        const bump = (n: number) => setPending((p) => ({ ...p, [key]: Math.max(0, (p[key] ?? 0) + n) }));
+        bump(files.length);
+        for (const file of files) {
+          try {
+            const img = await processImage(file);
+            const id = newId();
+            await savePhoto({ id, caseId, itemId: key, ...img, createdAt: new Date().toISOString() });
+            const cur = latest.current;
+            if (cur) apply(attach(asState(cur), id).openingRecords[0]);
+          } catch (e) {
+            onError(e instanceof Error ? `写真を追加できませんでした(${e.message})` : '写真を追加できませんでした');
+          } finally {
+            bump(-1);
+          }
+        }
+      })();
+    },
+    remove: (ids, detach) => {
+      const cur = latest.current;
+      if (cur && detach) apply(detach(asState(cur)).openingRecords[0]);
+      for (const id of ids) void deletePhoto(id).catch(() => undefined);
+    },
+  };
+
+  const errors = form ? validateOpeningRecords([form], [floor]).errors : {};
+  const shown = open || !!form;
+  return (
+    <section className="section field-opening">
+      <h2 className="section-title">有効開口部(無窓階の判定)</h2>
+      {!form && (
+        <>
+          <p className="muted">この階は未記録です。</p>
+          {!readOnly && (
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => {
+                setOpen(true);
+                apply({ ...emptyOpeningRecord(floor), floorArea: floorArea() });
+              }}
+            >
+              この階の有効開口部を入力
+            </button>
+          )}
+        </>
+      )}
+      {shown && form && (
+        <fieldset className="field-opening-body" disabled={readOnly}>
+          <RecordCard
+            record={form}
+            target={{ buildingId: building.id, photos }}
+            floorAreas={{ [floor]: floorArea() }}
+            floors={[floor]}
+            usedFloors={[]}
+            errors={errors}
+            onChange={(r) => apply({ ...r, floor })}
+            onRemove={() => {
+              const ids = [...form.photoIds, ...form.openings.flatMap((o) => o.photoIds)];
+              apply(null);
+              for (const id of ids) void deletePhoto(id).catch(() => undefined);
+            }}
+          />
+        </fieldset>
+      )}
+    </section>
   );
 }

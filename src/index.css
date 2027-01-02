@@ -1358,3 +1358,45 @@ fieldset.item-field > legend + * { clear: both; }
 }
 .field-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .add-defect { min-height: 44px; }
+.defect-floor { align-self: center; min-width: 3em; font-weight: 600; font-size: 0.9rem; }
+.defect-memo.wide { width: 100%; box-sizing: border-box; margin-top: 6px; }
+.defect-row .defect-kinds { margin-top: 6px; margin-bottom: 0; }
+.equipment-records { margin: 8px 0; }
+.equipment-record {
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+.equipment-record-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 0.9rem; }
+.kind-chip.record.on { border-color: var(--color-primary); background: var(--color-primary); }
+.record-field { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.record-field > span:first-child { min-width: 5.5em; font-size: 0.85rem; color: #444; }
+.record-field input {
+  flex: 1;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-size: 16px;
+  min-width: 0;
+}
+.record-number { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
+.add-record { min-height: 44px; width: 100%; }
+.site-number-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  align-items: center;
+}
+.site-number-grid select,
+.site-number-grid input {
+  min-height: 44px;
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+}
+.choice-chips { margin-top: 4px; }
+.site-codes { margin: 12px 0; }
+.site-codes p { margin: 4px 0; }

@@ -826,6 +826,11 @@ export interface BuildOptions {
   exportedAt?: Date;
   /** 添付写真(省略時は写真シートを作らない) */
   photos?: ExportPhoto[];
+  /**
+   * チェックリスト・指摘事項・階別記録・対象物情報のシートも作る(既定は作らない)。
+   * 利用者の業務では使わないため出力しない(2027年1月2日、利用者の指示)。テストでは中身を確かめるために作る
+   */
+  recordSheets?: boolean;
 }
 
 export function buildWorkbook(ExcelJSLib: typeof ExcelJS, c: InspectionCase, opts: BuildOptions = {}): Workbook {
@@ -853,11 +858,14 @@ export function buildWorkbook(ExcelJSLib: typeof ExcelJS, c: InspectionCase, opt
   addWindowlessForms(wb, c);
   // 防火対象物台帳(台帳表〜テナント台帳)
   addLedgerSheets(wb, c);
-  // チェックリスト・指摘事項・階別記録・対象物情報は一番右(最後)にまとめる(2026年12月30日、利用者の指示)
-  addChecklistSheet(wb, ctx, exportedAt);
-  addFindingsSheet(wb, ctx);
-  addPerFloorSheet(wb, ctx);
-  addBuildingSheet(wb, ctx);
+  // チェックリスト・指摘事項・階別記録・対象物情報は出力しない(2027年1月2日、利用者の指示)。
+  // 作る場合は一番右(最後)にまとめる(2026年12月30日、利用者の指示)
+  if (opts.recordSheets) {
+    addChecklistSheet(wb, ctx, exportedAt);
+    addFindingsSheet(wb, ctx);
+    addPerFloorSheet(wb, ctx);
+    addBuildingSheet(wb, ctx);
+  }
   addViews(wb);
   return wb;
 }

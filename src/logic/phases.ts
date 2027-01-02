@@ -6,7 +6,7 @@
  * - 適否判定:現場の記録(不備)を見ながら、項目ごとに適否を決める
  */
 import { floorLabel } from './floors';
-import type { CheckEntry, ChecklistItem, FloorDefect } from '../types/inspection';
+import type { CheckEntry, ChecklistItem, EquipmentRecord, FacilityType, FloorDefect } from '../types/inspection';
 
 /** 届出のうち現場で確認するもの(火を使用する設備等の設置届・少量危険物・指定可燃物) */
 const FIELD_NOTIFICATIONS = ['NT-002', 'NT-003', 'NT-004'];
@@ -47,24 +47,80 @@ export function defectsOf(entry: CheckEntry | undefined): FloorDefect[] {
   return entry?.floorDefects ?? NO_DEFECTS;
 }
 
-/** 不備を1行で(例:「２階 未設置(電気室)」)。指導事項の「・場所」・チェックリストのメモに使う */
-export function defectLine(d: FloorDefect): string {
-  const head = [d.floor ? floorLabel(d.floor) : '', d.kind].filter(Boolean).join(' ');
-  const memo = d.memo.trim();
-  if (!head) return memo;
-  return memo ? `${head}(${memo})` : head;
+/** 不備の階と場所(例:「1階 事務室前」。場所が無ければ階だけ) */
+function defectPlace(d: FloorDefect): string {
+  return [d.floor ? floorLabel(d.floor) : '', (d.place ?? '').trim()].filter(Boolean).join(' ');
 }
 
-/** 項目のメモ:現場の不備の行と、適否判定で書いたメモ(1行に1か所) */
+/** 不備を1行で、種類も含めて(例:「1階 事務室前:標識・表示(表示灯球切れ)」)。適否判定の画面・写真シートに使う */
+export function defectLine(d: FloorDefect): string {
+  const head = defectPlace(d);
+  const memo = d.memo.trim();
+  const body = d.kind ? d.kind + (memo ? `(${memo})` : '') : memo;
+  if (!head) return body;
+  return body ? `${head}:${body}` : head;
+}
+
+/** 項目のメモ(種類も含めて):現場の不備の行と、適否判定で書いたメモ(1行に1か所) */
 export function entryNoteLines(entry: CheckEntry | undefined): string[] {
-  const memo = (entry?.memo ?? '')
+  return [...defectsOf(entry).map(defectLine).filter(Boolean), ...memoLines(entry)];
+}
+
+const memoLines = (entry: CheckEntry | undefined) =>
+  (entry?.memo ?? '')
     .split('\n')
     .map((x) => x.trim())
     .filter(Boolean);
-  return [...defectsOf(entry).map(defectLine).filter(Boolean), ...memo];
+
+/**
+ * 指導事項(様式第5号)の「・場所」の行:階・場所と、自由記入の内容を括弧で(種類の言葉は書かない)。
+ * 同じ階・同じ場所の不備は1行にまとめる(例:「1階 事務室前(表示灯球切れ、障害物)」。2027年1月2日、利用者の指示)。
+ * その後に適否判定で書いたメモの行
+ */
+export function guidanceLines(entry: CheckEntry | undefined): string[] {
+  const groups = new Map<string, string[]>();
+  for (const d of defectsOf(entry)) {
+    const head = defectPlace(d);
+    const list = groups.get(head) ?? [];
+    const memo = d.memo.trim();
+    if (memo && !list.includes(memo)) list.push(memo);
+    groups.set(head, list);
+  }
+  const lines = [...groups].map(([head, memos]) => {
+    const body = memos.join('、');
+    if (!head) return body;
+    return body ? `${head}(${body})` : head;
+  });
+  return [...lines.filter(Boolean), ...memoLines(entry)];
 }
 
 /** 適否判定の候補:不備があれば「否」、無ければ「適」 */
 export function suggestedResult(entry: CheckEntry | undefined): 'compliant' | 'nonCompliant' {
   return defectsOf(entry).length > 0 ? 'nonCompliant' : 'compliant';
 }
+
+/**
+ * 現場チェックで設備等を記録する項目と、台帳裏の区分に書く名前(試験版:2027年1月2日、利用者の指示)。
+ * 変電設備・発電設備(FU-005)は記録ごとにどちらかを選ぶ
+ */
+export const RECORD_ITEMS: Record<string, { name: string; facility?: FacilityType; quantity?: boolean }> = {
+  'FU-001': { name: '厨房設備', facility: 'kitchen' },
+  'FU-002': { name: 'ボイラー・給湯湯沸設備', facility: 'boiler' },
+  'FU-003': { name: '炉', facility: 'furnace' },
+  'FU-004': { name: '暖房機・ストーブ', facility: 'heater' },
+  'FU-005': { name: '変電設備' },
+  'FU-006': { name: '蓄電池設備', facility: 'storageBattery' },
+  'HZ-001': { name: '少量危険物貯蔵取扱届', facility: 'smallQuantityHazmat', quantity: true },
+  'HZ-002': { name: '指定可燃物貯蔵取扱届', facility: 'designatedCombustibles', quantity: true },
+};
+
+export const hasEquipmentRecords = (item: ChecklistItem) => item.id in RECORD_ITEMS;
+
+/** 台帳裏の区分の名前 */
+export function recordName(itemId: string, r: EquipmentRecord): string {
+  if (itemId === 'FU-005') return r.facility === 'generator' ? '発電設備' : '変電設備';
+  return RECORD_ITEMS[itemId]?.name ?? '';
+}
+
+export const NO_RECORDS: EquipmentRecord[] = [];
+export const recordsOf = (entry: CheckEntry | undefined) => entry?.equipmentRecords ?? NO_RECORDS;

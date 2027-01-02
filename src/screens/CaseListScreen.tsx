@@ -5,6 +5,7 @@ import { CASE_STATUS_LABELS, caseProgress } from '../logic/inspectionCase';
 import { paths } from '../router';
 import { deleteCase, listCases } from '../storage/caseStore';
 import type { InspectionCase } from '../types/inspection';
+import { SiteCodeImport } from '../components/SiteCodeImport';
 
 export function CaseListScreen() {
   const [cases, setCases] = useState<InspectionCase[] | null>(null);
@@ -74,6 +75,7 @@ export function CaseListScreen() {
             })}
           </ul>
         )}
+        <SiteCodeImport />
       </main>
       <footer className="action-bar">
         <span className="action-count">

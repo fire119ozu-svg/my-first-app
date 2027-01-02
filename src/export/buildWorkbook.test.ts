@@ -41,7 +41,7 @@ function sampleCase(): InspectionCase {
 }
 
 async function roundTrip(c: InspectionCase, photos?: ExportPhoto[]) {
-  const wb = buildWorkbook(ExcelJS, c, { exportedAt: new Date('2026-11-27T10:00:00+09:00'), photos });
+  const wb = buildWorkbook(ExcelJS, c, { exportedAt: new Date('2026-11-27T10:00:00+09:00'), photos, recordSheets: true });
   const buf = await wb.xlsx.writeBuffer();
   const read = new ExcelJS.Workbook();
   await read.xlsx.load(buf);
@@ -65,6 +65,12 @@ function findRow(ws: ExcelJS.Worksheet, pred: (v: unknown[]) => boolean): unknow
 }
 
 describe('buildWorkbook', () => {
+  it('既定では、チェックリスト・指摘事項・階別記録・対象物情報のシートを作らない(利用者の指示)', () => {
+    const wb = buildWorkbook(ExcelJS, sampleCase());
+    for (const name of ['チェックリスト', '指摘事項', '階別記録', '対象物情報']) expect(wb.getWorksheet(name)).toBeUndefined();
+    expect(wb.getWorksheet('台帳裏')).toBeDefined();
+  });
+
   it('creates the expected sheets', async () => {
     const wb = await roundTrip(sampleCase());
     expect(wb.worksheets.map((w) => w.name)).toEqual(['査察結果通知書', '査察結果通知書(決裁用)', '指導事項', '改善計画・結果報告書', '台帳表（防火）', '台帳裏', '棟別 表', '新検査項目・法令(表)', '新検査項目・法令(裏)', '新検査項目・条例(表)', '新検査項目・条例（裏）', 'テナント台帳', 'チェックリスト', '指摘事項', '階別記録', '対象物情報']);

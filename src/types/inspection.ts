@@ -139,7 +139,27 @@ export interface SiteInfo {
   emergencyPhone?: string;
   /** 緊急連絡先の氏名(台帳表の「夜間等連絡氏名・TEL」に書く) */
   emergencyName?: string;
+  /** 台帳表の敷地番号(署所-項-地区-番号。試験版:2027年1月2日、利用者の指示) */
+  siteNumber?: SiteNumber;
+  /** 用途地域(台帳表の「用途地域」の欄に書く) */
+  zoning?: string;
+  /** 防火地域(台帳表の「防火・準防火・その他」の選んだものを丸で囲む) */
+  fireZone?: FireZone;
 }
+
+/** 台帳表の敷地番号(それぞれ番号のみ。未入力は '') */
+export interface SiteNumber {
+  /** 署所(例:60) */
+  office: string;
+  /** 項(例:032、061(1)) */
+  usage: string;
+  /** 地区(例:01) */
+  district: string;
+  /** 番号(3桁。例:012) */
+  number: string;
+}
+
+export type FireZone = 'fire' | 'quasiFire' | 'other';
 
 /** 複合用途(16項)のテナント */
 export interface Tenant {
@@ -476,8 +496,30 @@ export interface CheckEntry {
    * 適否は適否判定の画面でまとめて決める(不備があれば「否」の候補)。以前の案件には無い(空として扱う)
    */
   floorDefects?: FloorDefect[];
+  /**
+   * 現場チェックで記録した火を使用する設備等・少量危険物・指定可燃物(1台・1か所ごと)。
+   * 台帳裏の各種届出事項に1件1行で書く(試験版:2027年1月2日、利用者の指示)
+   */
+  equipmentRecords?: EquipmentRecord[];
   /** ISO 8601 */
   updatedAt: string;
+}
+
+/** 現場チェックで記録した設備等(火を使用する設備等・少量危険物・指定可燃物)の1件 */
+export interface EquipmentRecord {
+  id: string;
+  /** 階(FloorKey) */
+  floor: FloorKey;
+  /** 場所(例:電気室) */
+  place: string;
+  /** 変電設備・発電設備の項目のみ:どちらか */
+  facility?: 'substation' | 'generator';
+  /** 届出年月日(YYYY-MM-DD。未入力は '') */
+  date: string;
+  /** 届出番号(「第 ○ 号」の○) */
+  number: string;
+  /** 少量危険物・指定可燃物のみ:数量(品名も書ける。例:灯油 400L) */
+  quantity?: string;
 }
 
 /** 現場チェックで入力した不備(1件) */
@@ -485,9 +527,11 @@ export interface FloorDefect {
   id: string;
   /** 階(FloorKey)。階によらないもの(届出など)は '' */
   floor: FloorKey;
-  /** 不備の種類(例:未設置、未警戒、物件存置) */
+  /** 場所(例:事務室前)。指導事項に階とともに書く(2027年1月2日、利用者の指示。以前の試験版の記録には無い) */
+  place?: string;
+  /** 不備の種類(例:未設置、未警戒、物件存置)。指導事項には書かない */
   kind: string;
-  /** 場所・内容(例:電気室) */
+  /** 内容(自由記入。例:表示灯球切れ)。指導事項に場所の後ろの括弧で書く */
   memo: string;
 }
 

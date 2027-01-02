@@ -10,9 +10,11 @@ import type {
   CaseStatus,
   CheckEntry,
   CheckResult,
+  EquipmentRecord,
   FloorDefect,
   InspectionCase,
   Inspector,
+  OpeningFloorRecord,
   ItemFieldValue,
   OfficeInfo,
   SiteInfo,
@@ -142,7 +144,9 @@ function hasInput(e: CheckEntry | undefined): boolean {
       e.memo.trim() !== '' ||
       hasFieldInput(e.fields) ||
       (e.photoIds?.length ?? 0) > 0 ||
-      (e.instructions?.length ?? 0) > 0)
+      (e.instructions?.length ?? 0) > 0 ||
+      (e.floorDefects?.length ?? 0) > 0 ||
+      (e.equipmentRecords?.length ?? 0) > 0)
   );
 }
 
@@ -211,7 +215,7 @@ function splitKey(key: string): { buildingId: string; itemId: string } {
 export function updateEntry(
   c: InspectionCase,
   key: string,
-  patch: Partial<Pick<CheckEntry, 'result' | 'memo' | 'fields' | 'photoIds' | 'photoCaptions' | 'instructions' | 'floorDefects'>>,
+  patch: Partial<Pick<CheckEntry, 'result' | 'memo' | 'fields' | 'photoIds' | 'photoCaptions' | 'instructions' | 'floorDefects' | 'equipmentRecords'>>,
   now = new Date(),
 ): InspectionCase {
   const ts = now.toISOString();
@@ -323,7 +327,7 @@ export function updateFloorDefect(
   c: InspectionCase,
   key: string,
   id: string,
-  patch: Partial<Pick<FloorDefect, 'kind' | 'memo'>>,
+  patch: Partial<Pick<FloorDefect, 'place' | 'kind' | 'memo'>>,
   now = new Date(),
 ): InspectionCase {
   const list = (c.entries[key]?.floorDefects ?? []).map((d) => (d.id === id ? { ...d, ...patch } : d));
@@ -348,4 +352,52 @@ export function judgeFromField(c: InspectionCase, itemKeys: string[], now = new 
     next = updateEntry(next, key, { result: (entry?.floorDefects?.length ?? 0) > 0 ? 'nonCompliant' : 'compliant' }, now);
   }
   return next;
+}
+
+/** 現場チェック:設備等の記録を1件追加する(試験版) */
+export function addEquipmentRecord(c: InspectionCase, key: string, rec: Omit<EquipmentRecord, 'id'>, now = new Date()): InspectionCase {
+  const list = c.entries[key]?.equipmentRecords ?? [];
+  return updateEntry(c, key, { equipmentRecords: [...list, { id: newId(), ...rec }] }, now);
+}
+
+/** 現場チェック:設備等の記録を直す */
+export function updateEquipmentRecord(
+  c: InspectionCase,
+  key: string,
+  id: string,
+  patch: Partial<Omit<EquipmentRecord, 'id' | 'floor'>>,
+  now = new Date(),
+): InspectionCase {
+  const list = (c.entries[key]?.equipmentRecords ?? []).map((r) => (r.id === id ? { ...r, ...patch } : r));
+  return updateEntry(c, key, { equipmentRecords: list }, now);
+}
+
+/** 現場チェック:設備等の記録を消す */
+export function removeEquipmentRecord(c: InspectionCase, key: string, id: string, now = new Date()): InspectionCase {
+  const list = (c.entries[key]?.equipmentRecords ?? []).filter((r) => r.id !== id);
+  return updateEntry(c, key, { equipmentRecords: list }, now);
+}
+
+/**
+ * 現場チェック:棟の有効開口部の記録を1階分差し替える(record が null なら消す)。
+ * 確定した無窓階の判定が新たに出たら「無窓階あり」を自動でオンにする(オフは対象物情報で手動)。
+ * 無窓階ありでチェック項目が変わるので、対象物情報の保存と同じく抽出し直す(入力済みの項目は消さない)
+ */
+export function setOpeningRecord(
+  c: InspectionCase,
+  buildingId: string,
+  floor: string,
+  record: OpeningFloorRecord | null,
+  becameWindowless: boolean,
+  now = new Date(),
+): InspectionCase {
+  const buildings = c.buildings.map((b) => {
+    if (b.id !== buildingId) return b;
+    const others = b.openingRecords.filter((r) => r.floor !== floor);
+    const openingRecords = (record ? [...others, record] : others).sort((x, y) => Number(x.floor) - Number(y.floor));
+    return { ...b, openingRecords, hasWindowlessFloor: b.hasWindowlessFloor || becameWindowless };
+  });
+  const meta = { inspectionDate: c.inspectionDate, inspectors: c.inspectors, office: c.office };
+  const next = updateCaseInfo(c, c.site, buildings, meta, now).case;
+  return { ...next, status: c.status === 'draft' ? 'inspecting' : c.status };
 }

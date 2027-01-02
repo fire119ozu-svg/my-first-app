@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
-import { caseProgress, checklistOf, createCase, entryKey, updateEntry } from '../../logic/inspectionCase';
+import { addEquipmentRecord, caseProgress, checklistOf, createCase, entryKey, updateEntry } from '../../logic/inspectionCase';
 import { makeBuilding, makeSite } from '../../test/fixtures';
 import type { BuildingInfo, InspectionCase, Tenant } from '../../types/inspection';
 import { floorApplies } from '../../logic/floorRequirements';
@@ -207,6 +207,36 @@ describe('防火対象物台帳', () => {
     const ws = (await build(makeCase(b))).getWorksheet('台帳裏')!;
     expect([v(ws, 'B2'), v(ws, 'B3'), v(ws, 'B4'), v(ws, 'B5'), v(ws, 'B6')]).toEqual(['防火対象物使用開始届', '厨房設備', '発電設備', '変電設備', null]);
     expect(ws.getCell('B3').alignment.horizontal).toBe('center');
+  });
+
+  it('台帳表に敷地番号(4つの欄)・用途地域を書き、防火地域を丸で囲む', async () => {
+    const c = makeCase();
+    c.site = { ...c.site, siteNumber: { office: '99', usage: '032', district: '01', number: '012' }, zoning: '商業地域', fireZone: 'quasiFire' };
+    const ws = (await build(c)).getWorksheet('台帳表（防火）')!;
+    expect(['Z1', 'AD1', 'AH1', 'AK1'].map((a) => v(ws, a))).toEqual(['99', '032', '01', '012']);
+    expect(v(ws, 'E11')).toBe('商業地域');
+    expect(v(ws, 'R11')).toBe('防火・準防火・その他');
+    const marks = await circles(c, '台帳表（防火）');
+    expect(marks).toHaveLength(3);
+    // 「準防火」の丸は11〜12行目(0始まりで10〜11)、R〜Z列(17〜25)の中ほど
+    const zone = marks.find(([, r]) => r === 10 || r === 11)!;
+    expect(zone[0]).toBeGreaterThanOrEqual(18);
+    expect(zone[0]).toBeLessThanOrEqual(23);
+  });
+
+  it('現場チェックで記録した設備等は1件1行で、届出年月日(和暦)・番号・場所(少量危険物は数量も)を書く。記録の無い設備は区分だけ', async () => {
+    const b = building({
+      facilities: ['substation', 'kitchen', 'smallQuantityHazmat'],
+      notifications: { useStartNotice: 'notSubmitted', fireEquipmentNotice: 'submitted', fireManagerAppointment: 'submitted', smallHazmatNotice: 'submitted' },
+    });
+    let c = makeCase(b);
+    c = addEquipmentRecord(c, entryKey(b.id, 'FU-005'), { floor: 'B1', place: '電気室', facility: 'generator', date: '2026-12-03', number: '123' });
+    c = addEquipmentRecord(c, entryKey(b.id, 'HZ-001'), { floor: '1', place: '倉庫', date: '', number: '', quantity: '灯油 400L' });
+    const ws = (await build(c)).getWorksheet('台帳裏')!;
+    expect(['B2', 'I2', 'P2', 'R2'].map((a) => v(ws, a))).toEqual(['発電設備', 'R8.12.3', '123', '地下1階 電気室']);
+    expect(['B3', 'I3', 'P3', 'R3'].map((a) => v(ws, a))).toEqual(['厨房設備', null, null, null]);
+    expect(['B4', 'I4', 'P4', 'R4'].map((a) => v(ws, a))).toEqual(['少量危険物貯蔵取扱届', null, null, '1階 倉庫 灯油 400L']);
+    expect(v(ws, 'B5')).toBe(null);
   });
 
   it('棟別に階・床面積・無窓階・用途・設置状況を書く', async () => {

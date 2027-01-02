@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { getChecklistItem } from '../data/checklistItems';
 import { makeBuilding } from '../test/fixtures';
-import { addFloorDefect, createCase, entryKey, judgeFromField, removeFloorDefect, updateEntry } from './inspectionCase';
-import { defectLine, entryNoteLines, isPreCheck, isWholeBuilding } from './phases';
+import { addFloorDefect, createCase, entryKey, judgeFromField, removeFloorDefect, setOpeningRecord, updateEntry } from './inspectionCase';
+import { defectLine, entryNoteLines, guidanceLines, isPreCheck, isWholeBuilding } from './phases';
+import type { OpeningFloorRecord } from '../types/inspection';
 
 const item = (id: string) => getChecklistItem(id)!;
 
@@ -18,10 +19,22 @@ describe('事前チェック・現場チェックの分け方', () => {
     for (const id of ['EQ-001', 'EV-001', 'FU-001', 'HZ-001', 'FR-001']) expect(isPreCheck(item(id))).toBe(false);
   });
 
-  it('不備の行:階・種類・メモ', () => {
-    expect(defectLine({ id: '1', floor: '2', kind: '未設置', memo: '電気室' })).toBe('2階 未設置(電気室)');
-    expect(defectLine({ id: '1', floor: 'B1', kind: '', memo: '倉庫' })).toBe('地下1階(倉庫)');
+  it('不備の行(種類も):階 場所:種類(内容)', () => {
+    expect(defectLine({ id: '1', floor: '1', place: '事務室前', kind: '標識・表示', memo: '表示灯球切れ' })).toBe('1階 事務室前:標識・表示(表示灯球切れ)');
+    expect(defectLine({ id: '1', floor: 'B1', kind: '', memo: '倉庫' })).toBe('地下1階:倉庫');
     expect(defectLine({ id: '1', floor: '', kind: '届出なし', memo: '' })).toBe('届出なし');
+  });
+
+  it('指導事項の行:階 場所(内容)。種類は書かず、同じ階・場所は1行に', () => {
+    const e = {
+      buildingId: 'b', itemId: 'EQ-002', result: null, memo: '屋上', updatedAt: '',
+      floorDefects: [
+        { id: '1', floor: '1', place: '事務室前', kind: '標識・表示', memo: '表示灯球切れ' },
+        { id: '2', floor: '1', place: '事務室前 ', kind: '障害物', memo: '障害物' },
+        { id: '3', floor: '2', place: '', kind: '未設置', memo: '' },
+      ],
+    };
+    expect(guidanceLines(e)).toEqual(['1階 事務室前(表示灯球切れ、障害物)', '2階', '屋上']);
   });
 });
 
@@ -34,7 +47,7 @@ describe('現場の不備と適否判定', () => {
     const k3 = entryKey('b', 'FU-001');
     c = addFloorDefect(c, k1, { floor: '2', kind: '未設置', memo: '事務所' });
     c = addFloorDefect(c, k1, { floor: '3', kind: '障害物', memo: '' });
-    expect(entryNoteLines(c.entries[k1])).toEqual(['2階 未設置(事務所)', '3階 障害物']);
+    expect(entryNoteLines(c.entries[k1])).toEqual(['2階:未設置(事務所)', '3階:障害物']);
     c = removeFloorDefect(c, k1, c.entries[k1].floorDefects![1].id);
     expect(c.entries[k1].floorDefects).toHaveLength(1);
     c = updateEntry(c, k3, { result: 'nonCompliant' });
@@ -42,5 +55,22 @@ describe('現場の不備と適否判定', () => {
     expect(c.entries[k1].result).toBe('nonCompliant');
     expect(c.entries[k2].result).toBe('compliant');
     expect(c.entries[k3].result).toBe('nonCompliant');
+  });
+});
+
+describe('現場チェックの有効開口部', () => {
+  const opening = (width?: number): OpeningFloorRecord => ({
+    id: 'o1', floor: '2', floorArea: 300, memo: '', photoIds: [], photoCaptions: {},
+    openings: width === undefined ? [] : [{ id: 'w', direction: 'N' as never, location: '', kind: 'full' as const, width, height: 200, count: 1, photoIds: [], photoCaptions: {} }],
+  });
+  it('1階分を差し替え、無窓階が新たに出たら「無窓階あり」をオン(オフにはしない)', () => {
+    const b = makeBuilding({ hasWindowlessFloor: false });
+    let c = createCase({ name: 'x', address: '' } as never, [b], { inspectionDate: '2026-12-03', inspectors: [], office: { department: '', phone: '' } });
+    c = setOpeningRecord(c, b.id, '2', opening(), true);
+    expect(c.buildings[0].openingRecords.map((r) => r.floor)).toEqual(['2']);
+    expect(c.buildings[0].hasWindowlessFloor).toBe(true);
+    c = setOpeningRecord(c, b.id, '2', null, false);
+    expect(c.buildings[0].openingRecords).toEqual([]);
+    expect(c.buildings[0].hasWindowlessFloor).toBe(true);
   });
 });

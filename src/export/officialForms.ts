@@ -10,7 +10,7 @@
  * 発送番号(防第 号)・通知年月日・受領欄は手書き・後入力のため空欄とする。
  */
 import type ExcelJS from 'exceljs';
-import { entryNoteLines } from '../logic/phases';
+import { guidanceLines } from '../logic/phases';
 import { getChecklistItem } from '../data/checklistItems';
 import { instructionFor } from '../data/instructions';
 import { buildingName, checklistOf, entryKey } from '../logic/inspectionCase';
@@ -85,7 +85,7 @@ export function collectFindings(c: InspectionCase): Finding[] {
         if (!f.instructions.includes(text)) f.instructions.push(text);
       }
       // 現場チェックの不備(階・種類・場所)と、判定で書いたメモ(試験版)
-      f.places.push({ building, bIndex, memo: entryNoteLines(entry).join('\n') });
+      f.places.push({ building, bIndex, memo: guidanceLines(entry).join('\n') });
     }
   });
   return [...byItem.values()];
