@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CaseTabs } from '../components/CaseTabs';
 import { Header, HeaderLink } from '../components/Header';
 import { PhotoStrip } from '../components/PhotoStrip';
+import { WarekiDateInput } from '../components/WarekiDateInput';
 import { photoFieldKey, RecordCard } from '../components/OpeningRecordsInput';
 import type { MoveTarget } from '../components/PhotoStrip';
 import { withCaption, withoutPhoto } from '../components/formPhotos';
@@ -590,10 +591,10 @@ function EquipmentRecords(props: {
               />
             </label>
           )}
-          <label className="record-field">
+          <div className="record-field stacked">
             <span>届出年月日</span>
-            <input type="date" value={r.date} disabled={readOnly} onChange={(e) => props.onChange(r.id, { date: e.target.value })} />
-          </label>
+            <WarekiDateInput label="届出年月日" value={r.date} disabled={readOnly} onChange={(date) => props.onChange(r.id, { date })} />
+          </div>
           <label className="record-field">
             <span>届出番号</span>
             <span className="record-number">

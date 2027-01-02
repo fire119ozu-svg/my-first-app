@@ -13,6 +13,7 @@ import { floorEquipmentMark } from '../../logic/floorRequirements';
 import { buildingName, checklistOf, entryKey } from '../../logic/inspectionCase';
 import { judgeRecord } from '../../logic/openings';
 import { RECORD_ITEMS, recordName, recordsOf } from '../../logic/phases';
+import { toWarekiParts } from '../../logic/wareki';
 import type {
   BuildingInfo,
   FacilityType,
@@ -67,13 +68,10 @@ export function usageText(code: UsageCategory | ''): string {
 
 const num = (n: number | undefined) => (n === undefined || !Number.isFinite(n) || n <= 0 ? '' : n);
 
-/** 和暦の年・月・日(例:2026-12-03 → ['R8', 12, 3]) */
+/** 和暦の年・月・日(例:2026-12-03 → ['R8', 12, 3]。昭和は S) */
 function warekiParts(iso: string): [string, number, number] | null {
-  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return null;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const reiwa = y > 2019 || (y === 2019 && mo >= 5);
-  return [reiwa ? `R${y - 2018}` : `H${y - 1988}`, mo, d];
+  const p = toWarekiParts(iso);
+  return p ? [`${p.era}${p.year}`, p.month, p.day] : null;
 }
 
 // ---------------------------------------------------------------------------
