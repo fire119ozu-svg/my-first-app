@@ -1,20 +1,18 @@
 /**
  * 査察結果通知書等(高知市査察事務処理マニュアルの様式)用の書式。
  */
+import { ERAS, toWarekiParts } from '../logic/wareki';
 import type { LegalBasis } from '../types/inspection';
 
 /**
- * 和暦(令和以降。それ以前は平成)。
+ * 和暦(令和・平成・昭和)。
  * 例:2026-11-27 → 令和8年11月27日
  */
 export function toWareki(isoDate: string): string {
-  const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return isoDate;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const reiwa = y > 2019 || (y === 2019 && mo >= 5);
-  const era = reiwa ? '令和' : '平成';
-  const n = reiwa ? y - 2018 : y - 1988;
-  return `${era}${n === 1 ? '元' : n}年${mo}月${d}日`;
+  const p = toWarekiParts(isoDate);
+  if (!p) return isoDate;
+  const era = ERAS.find((e) => e.key === p.era)!.name;
+  return `${era}${p.year === 1 ? '元' : p.year}年${p.month}月${p.day}日`;
 }
 
 const SHORT_LAW: Record<LegalBasis['law'], string> = {
