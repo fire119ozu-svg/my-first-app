@@ -30,6 +30,7 @@ import { deleteCase, deletePhoto, deletePhotosByCase, getCase, saveCase, savePho
 import { loadInspectors, loadOffice, storeInspectors, storeOffice } from '../storage/formDefaults';
 import { splitLegacyBuilding, type LegacyBuilding } from '../storage/migrate';
 import type { InspectionCase, Inspector, OfficeInfo } from '../types/inspection';
+import { storageKey } from '../channel';
 
 interface MetaForm {
   inspectionDate: string;
@@ -153,9 +154,9 @@ function parseDraft(d: Partial<Draft>): Draft {
 
 function loadDraft(): Draft {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
+    const raw = localStorage.getItem(storageKey(DRAFT_KEY));
     if (raw) return parseDraft(JSON.parse(raw) as Partial<Draft>);
-    const legacy = localStorage.getItem(LEGACY_DRAFT_KEY);
+    const legacy = localStorage.getItem(storageKey(LEGACY_DRAFT_KEY));
     if (legacy) return fromLegacyDraft(legacy);
   } catch {
     // 保存領域が使えない環境では空のフォームから開始
@@ -165,9 +166,9 @@ function loadDraft(): Draft {
 
 function storeDraft(d: Draft | null) {
   try {
-    if (d) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
-    else localStorage.removeItem(DRAFT_KEY);
-    localStorage.removeItem(LEGACY_DRAFT_KEY);
+    if (d) localStorage.setItem(storageKey(DRAFT_KEY), JSON.stringify(d));
+    else localStorage.removeItem(storageKey(DRAFT_KEY));
+    localStorage.removeItem(storageKey(LEGACY_DRAFT_KEY));
   } catch {
     // 保存できなくても入力は継続できる
   }
@@ -187,7 +188,7 @@ interface EditDraft {
 
 function loadEditDraft(caseId: string): EditDraft | null {
   try {
-    const raw = localStorage.getItem(editDraftKey(caseId));
+    const raw = localStorage.getItem(storageKey(editDraftKey(caseId)));
     if (!raw) return null;
     const d = JSON.parse(raw) as Partial<EditDraft>;
     if (!d.draft) return null;
@@ -199,8 +200,8 @@ function loadEditDraft(caseId: string): EditDraft | null {
 
 function storeEditDraft(caseId: string, d: EditDraft | null) {
   try {
-    if (d) localStorage.setItem(editDraftKey(caseId), JSON.stringify(d));
-    else localStorage.removeItem(editDraftKey(caseId));
+    if (d) localStorage.setItem(storageKey(editDraftKey(caseId)), JSON.stringify(d));
+    else localStorage.removeItem(storageKey(editDraftKey(caseId)));
   } catch {
     // 保存できなくても入力は継続できる
   }

@@ -57,11 +57,15 @@ function pdfjsAssets(): Plugin {
   };
 }
 
+/** 試験版(APP_CHANNEL=beta でビルドし /beta/ に公開。src/channel.ts) */
+const CHANNEL = process.env.APP_CHANNEL ?? '';
+const BETA = CHANNEL === 'beta';
+
 // 完全ローカル・オフライン動作のPWA構成。
 // 全アセットをService Workerでプリキャッシュし、電波のない現場でも起動できるようにする。
 export default defineConfig({
   base: './',
-  define: { __PDFJS_VERSION__: JSON.stringify(PDFJS_VERSION) },
+  define: { __PDFJS_VERSION__: JSON.stringify(PDFJS_VERSION), __APP_CHANNEL__: JSON.stringify(CHANNEL) },
   // ExcelJS(プリキャッシュ)・pdf.js(参考資料を開いたときに取得)は使用時に遅延読み込みする
   build: { chunkSizeWarningLimit: 1500 },
   plugins: [
@@ -71,8 +75,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: '消防立入検査チェックリスト',
-        short_name: '立入検査',
+        name: BETA ? '消防立入検査チェックリスト(試験版)' : '消防立入検査チェックリスト',
+        short_name: BETA ? '立入検査 試験版' : '立入検査',
         description: '消防立入検査チェックリスト作成ツール(完全ローカル動作)',
         lang: 'ja',
         start_url: './',
@@ -104,6 +108,8 @@ export default defineConfig({
         // ExcelJS を含むためプリキャッシュ上限を引き上げる
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: 'index.html',
+        // 試験版(/beta/)の画面をいまのアプリの Service Worker が横取りしないようにする(2027年1月2日)
+        navigateFallbackDenylist: [/\/beta\//],
       },
     }),
   ],

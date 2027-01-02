@@ -3,9 +3,12 @@
  * データは端末のブラウザ内にのみ保存され、外部へは送信されない。
  */
 import type { InspectionCase, PhotoRecord, ReferenceRecord } from '../types/inspection';
+import { IS_BETA } from '../channel';
 import { migrateCase } from './migrate';
 
-const DB_NAME = 'fire-inspection';
+/** いまのアプリの DB。試験版はこれを写し取った別の DB を使う(src/channel.ts) */
+const MAIN_DB_NAME = 'fire-inspection';
+const DB_NAME = IS_BETA ? 'fire-inspection-beta' : MAIN_DB_NAME;
 /** v1: cases / v2: photos を追加 / v3: references を追加 */
 const DB_VERSION = 3;
 const CASES = 'cases';
@@ -17,7 +20,15 @@ let dbPromise: Promise<IDBDatabase> | null = null;
 
 function openDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
+  dbPromise = openRaw().then(async (db) => {
+    if (IS_BETA) await copyFromMainOnce(db);
+    return db;
+  });
+  return dbPromise;
+}
+
+function openRaw(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -49,7 +60,46 @@ function openDb(): Promise<IDBDatabase> {
     // 古い版を開いた別タブがある場合。閉じられれば続行される
     req.onblocked = () => console.warn('IndexedDB upgrade blocked by another tab');
   });
-  return dbPromise;
+}
+
+const COPIED_KEY = 'beta:copiedFromMain';
+
+/**
+ * 試験版:最初に開いたときに、いまのアプリの DB から案件・写真・参考資料を写し取る(1回だけ)。
+ * いまのアプリの DB は読むだけで、書き込まない。いまのアプリの DB が無ければ何もしない
+ */
+async function copyFromMainOnce(db: IDBDatabase): Promise<void> {
+  if (localStorage.getItem(COPIED_KEY)) return;
+  const list = indexedDB.databases ? await indexedDB.databases() : [];
+  const main = list.find((d) => d.name === MAIN_DB_NAME);
+  if (main) {
+    const src = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open(MAIN_DB_NAME);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      for (const name of [CASES, PHOTOS, REFERENCES] as StoreName[]) {
+        if (!src.objectStoreNames.contains(name)) continue;
+        const rows = await new Promise<unknown[]>((resolve, reject) => {
+          const req = src.transaction(name, 'readonly').objectStore(name).getAll();
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        await new Promise<void>((resolve, reject) => {
+          const t = db.transaction(name, 'readwrite');
+          const store = t.objectStore(name);
+          // 試験版で既に作った・直したものは上書きしない
+          for (const row of rows) store.add(row).onerror = (e) => (e.preventDefault(), e.stopPropagation());
+          t.oncomplete = () => resolve();
+          t.onerror = () => reject(t.error);
+        });
+      }
+    } finally {
+      src.close();
+    }
+  }
+  localStorage.setItem(COPIED_KEY, new Date().toISOString());
 }
 
 /**

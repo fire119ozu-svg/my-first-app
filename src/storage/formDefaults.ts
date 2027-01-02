@@ -3,6 +3,7 @@
  * 毎回同じことが多いため端末(localStorage)に覚えておく。
  * 利便性のためだけの保存で、消えても入力し直せばよい(案件データは IndexedDB 側にある)。
  */
+import { readSetting, storageKey } from '../channel';
 import type { Inspector, OfficeInfo } from '../types/inspection';
 
 const OFFICE_KEY = 'officeDefaults:v1';
@@ -10,7 +11,7 @@ const INSPECTORS_KEY = 'inspectorDefaults:v1';
 
 export function loadOffice(): OfficeInfo {
   try {
-    const raw = localStorage.getItem(OFFICE_KEY);
+    const raw = readSetting(OFFICE_KEY);
     if (raw) return { department: '', phone: '', ...(JSON.parse(raw) as Partial<OfficeInfo>) };
   } catch {
     // 保存領域が使えない環境では空欄
@@ -22,7 +23,7 @@ export function loadOffice(): OfficeInfo {
 export function storeOffice(o: OfficeInfo) {
   if (!o.department && !o.phone) return;
   try {
-    localStorage.setItem(OFFICE_KEY, JSON.stringify(o));
+    localStorage.setItem(storageKey(OFFICE_KEY), JSON.stringify(o));
   } catch {
     // 保存できなくても入力は継続できる
   }
@@ -31,7 +32,7 @@ export function storeOffice(o: OfficeInfo) {
 /** 前回の検査員。記憶が無い・壊れている場合は空の1行 */
 export function loadInspectors(): Inspector[] {
   try {
-    const raw = localStorage.getItem(INSPECTORS_KEY);
+    const raw = readSetting(INSPECTORS_KEY);
     if (raw) {
       const v = JSON.parse(raw) as unknown;
       if (Array.isArray(v)) {
@@ -52,7 +53,7 @@ export function loadInspectors(): Inspector[] {
 export function storeInspectors(rows: Inspector[]) {
   if (!rows.length) return;
   try {
-    localStorage.setItem(INSPECTORS_KEY, JSON.stringify(rows));
+    localStorage.setItem(storageKey(INSPECTORS_KEY), JSON.stringify(rows));
   } catch {
     // 保存できなくても入力は継続できる
   }

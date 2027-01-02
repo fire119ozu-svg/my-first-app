@@ -1,0 +1,22 @@
+# 試験版の作業ブランチへの push でテストする。成功すると「Deploy to GitHub Pages」が動き、
+# 試験版を /beta/ に公開する(2027年1月2日、利用者の指示)
+name: Beta CI
+
+on:
+  push:
+    branches: [claude/new-session-4sbeyg]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test

@@ -1,17 +1,28 @@
 # main ブランチへの push(または手動実行)で、テスト → ビルド → GitHub Pages へ公開する。
 # 事前に リポジトリの Settings → Pages → Build and deployment → Source を
 # 「GitHub Actions」に設定しておくこと。
+#
+# 試験版(2027年1月2日、利用者の指示):作業ブランチ(BETA_BRANCH)の内容を /beta/ に公開する
+# (https://fire119ozu-svg.github.io/my-first-app/beta/)。いまのアプリ(main)は / のまま。
+# 作業ブランチへの push では「Beta CI」がテストし、成功したらこのワークフローが main の設定で動いて
+# main と試験版の両方をビルドし直して公開する(公開の権限は main のワークフローにだけ持たせる)。
 name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
+  workflow_run:
+    workflows: [Beta CI]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
+
+env:
+  BETA_BRANCH: claude/new-session-4sbeyg
 
 # 公開処理が重ならないようにする(実行中の公開は中断しない)
 concurrency:
@@ -20,9 +31,12 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-node@v4
         with:
@@ -32,6 +46,19 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+      # 試験版:作業ブランチを別のフォルダーに取り出してビルドし、dist/beta/ に置く
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BETA_BRANCH }}
+          path: beta-src
+      - name: 試験版のビルド
+        working-directory: beta-src
+        run: |
+          npm ci
+          npm test
+          APP_CHANNEL=beta npm run build
+          cp -r dist ../dist/beta
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

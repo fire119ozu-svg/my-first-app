@@ -2,13 +2,15 @@
  * 自分で追加した指導文(項目ごと)。次の案件でも選べるように端末(localStorage)に覚えておく。
  * 案件で使った文は案件の結果(CheckEntry.instructions)にも保存されるため、この一覧が消えても案件の内容は失われない。
  */
+import { readSetting, storageKey } from '../channel';
+
 const KEY = 'customInstructions:v1';
 
 type Store = Record<string, string[]>;
 
 function load(): Store {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = readSetting(KEY);
     if (!raw) return {};
     const v = JSON.parse(raw) as unknown;
     if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
@@ -26,7 +28,7 @@ function load(): Store {
 
 function save(s: Store) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(storageKey(KEY), JSON.stringify(s));
   } catch {
     // 保存できなくても、案件には選んだ文が保存される
   }
